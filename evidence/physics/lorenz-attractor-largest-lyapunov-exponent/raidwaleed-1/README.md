@@ -14,8 +14,8 @@ computed from first principles by the self-contained script `run.py`, which prov
 $$\lambda_1 \in [0.87304,\; 0.96287] \qquad (\text{width } 0.08983),$$
 centered around the fine Ulam estimate $\lambda_0 \approx 0.905632$ (matching the classical numerical value $\lambda_1 \approx 0.90566$). The claimed interval `[0.8720, 0.9640]` outward-pads `run.py`'s output by $\ge 1.04 \times 10^{-3}$ on each side so that the certified containment holds robustly across IEEE-754 binary64 platforms (e.g., macOS arm64 and Linux x86_64).
 
-- **Zero external computer-algebra or arbitrary-precision libraries**: `run.py` (`195,069` bytes) uses only Python 3.12 stdlib (`fractions`, `json`, `math.{ceil,floor,frexp,ldexp}`, `time`) and core `numpy`, with strict SIMD outward-rounded binary64 interval arithmetic (`|x|\cdot 2^{-51} + 2^{-1000} \ge 2\,\mathrm{ulp}(x)`) and zero reliance on uncertified `libm` transcendental functions (`exp`, `log`, `sqrt` are rigorously enclosed and/or verified by squaring).
-- **Runtime**: $\approx 231\text{–}257\text{ s}$ ($\approx 4$ minutes) on 1 CPU (`python -I run.py`), well under the $600\text{ s}$ verification budget.
+- **Zero external computer-algebra or arbitrary-precision libraries**: `run.py` (`196,884` bytes) uses only Python 3.12 stdlib (`fractions`, `json`, `math.{ceil,floor,frexp,ldexp}`, `os` for single-thread BLAS defaults, `time`) and core `numpy`, with strict SIMD outward-rounded binary64 interval arithmetic (`|x|\cdot 2^{-51} + 2^{-1000} \ge 2\,\mathrm{ulp}(x)`) and zero reliance on uncertified `libm` transcendental functions (`exp`, `log`, `sqrt` are rigorously enclosed and/or verified by squaring).
+- **Runtime & memory**: $\approx 230\text{ s}$ on 1 CPU natively ($\approx 500\text{ s}$ even under Rosetta `linux/amd64` emulation in the exact `python:3.12-slim` + `numpy==2.2.6` CI Docker sandbox with `--cpus 1 --memory 2g --memory-swap 2g`, peaking at $1.17\text{ GiB} \ll 2\text{ GiB}$ RAM via scoped/chunked Stage `[7B]`–`[8]` evaluation).
 
 ---
 

@@ -26,8 +26,11 @@ largest Lyapunov exponent lambda_1 (~0.9056) of width < 0.1 via:
 """
 import json
 import math
+import os
 import time
 from fractions import Fraction
+for _k in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS"):
+  os.environ.setdefault(_k, "1")
 import numpy as np
 # 1. Hardened Outward-Rounded IEEE-754 Interval Arithmetic
 # Strict SIMD outward rounding: for all finite binary64 |x|<=1e300, |x|*2^-51 + 2^-1000 >= 2*ulp(x),
@@ -2747,121 +2750,135 @@ def main():
   print(f"[7A] Coarse-Fine M_c={M_c}/M_med={M_med} (R_max={R_max}, {time.time()-t7:.2f}s): e_col max={e_col_max:.4f}/med={float(np.median(e_col)):.2e}, " +
       ", ".join([f"n={nc}:d={dn_dict[nc]:.3f}+e={en_dict[nc]:.3f}/th={th:.4f}" for nc, cn, th in n_cands]))
   assert min(th for _, _, th in n_cands) < 0.85
-  # [7B] Fine M1 = 6,000,000 sparse vectorized Ulam with EXACT quadratic-c2 interpolation
+  del idx_row, w_row, w_row32, coo_k, coo_j, coo_lo, coo_hi, coo_mid, coo_m_norm
+  del XR_lo, XR_hi, XL_lo, XL_hi, xi_em, e_col, e_col32, v_med, near_pts, ctr_outer, res_d0, st_d0
+  # [7B] Fine M1 = 6,000,000 sparse vectorized Ulam with EXACT quadratic-c2 interpolation (low-memory)
   t7b = time.time()
   M1 = 6000000; dxi1 = xi_tot_m / M1
   xi_e1 = np.linspace(0.0, xi_tot_m, M1 + 1)
   xi_g_m = 0.5 * (xi_g_lo + xi_g_hi); p0_xi_m = 0.5 * (p0_xi_iv[0] + p0_xi_iv[1])
-  ye1 = np.zeros(M1 + 1)
-  eps_val_bin = np.zeros(M1); eps_der_rel_bin = np.zeros(M1)
-  for name, is_R in [("N_L+", False), ("N_R+", True)]:
-    sk = side_knots[name]
-    x_mid, y_mid, h_seg, h_seg_lo, h_seg_hi = sk["x_mid"], sk["y_mid"], sk["h_seg"], sk["h_seg_lo"], sk["h_seg_hi"]
-    c2_seg, r2_seg, d2_abs_seg = sk["c2_seg"], sk["r2_seg"], sk["d2_abs_seg"]
-    dfxi_lo, del_l, del_r, eps_quad_seg, ns_seg = sk["dfxi_lo"], sk["del_l"], sk["del_r"], sk["eps_quad_seg"], sk["ns_seg"]
-    eps_val_seg = rd_up(eps_quad_seg + rd_up(0.125 * rd_up(np.abs(c2_seg) * rd_up(dxi1 * dxi1))))
-    eps_der_seg = rd_up(rd_up(rd_up((del_l + del_r) / h_seg_lo) + rd_up(0.5 * rd_up(r2_seg * h_seg_hi))) + rd_up(0.5 * rd_up(np.abs(c2_seg) * dxi1)))
-    eps_der_rel_seg = rd_up(eps_der_seg / dfxi_lo)
-    side_pts = (xi_e1 > xi_g_m) if is_R else (xi_e1 <= xi_g_m)
-    idx_p = np.where(side_pts)[0]; xp = xi_e1[idx_p]
-    jj = np.searchsorted(x_mid, xp, side="right") - 1
-    jj_c = np.clip(jj, 0, ns_seg - 1)
-    dx_l = xp - x_mid[jj_c]; dx_r = xp - x_mid[jj_c + 1]
-    t_seg = np.clip(dx_l / h_seg[jj_c], 0.0, 1.0)
-    y_q = (1.0 - t_seg) * y_mid[jj_c] + t_seg * y_mid[jj_c + 1] + 0.5 * c2_seg[jj_c] * dx_l * dx_r
-    if is_R:
-      in_gr_p = xp < x_mid[0]
-      y_q = np.where(in_gr_p, p0_xi_m + (y_mid[0] - p0_xi_m) * np.clip((xp - xi_g_m) / max(x_mid[0] - xi_g_m, 1e-15), 0.0, 1.0), y_q)
-    else:
-      in_gr_p = xp > x_mid[-1]
-      y_q = np.where(in_gr_p, p0_xi_m + (y_mid[-1] - p0_xi_m) * np.clip((xi_g_m - xp) / max(xi_g_m - x_mid[-1], 1e-15), 0.0, 1.0), y_q)
-    assert np.all((y_q >= 0.0) & (y_q <= xi_tot_m))
-    ye1[idx_p] = y_q
-    side_bins = (xi_e1[:-1] >= x_mid[0]) & (xi_e1[1:] <= x_mid[-1])
-    idx_b = np.where(side_bins)[0]
-    j0_b = np.clip(np.searchsorted(x_mid, xi_e1[idx_b], side="right") - 1, 0, ns_seg - 1)
-    j1_b = np.clip(np.searchsorted(x_mid, xi_e1[idx_b + 1], side="right") - 1, 0, ns_seg - 1)
-    ev_b = eps_val_seg[j0_b].copy()
-    strad = j1_b > j0_b
-    x_rad_s = sk["x_rad"]
-    t0_b = np.clip((xi_e1[idx_b] - x_mid[j0_b]) / h_seg[j0_b], 0.0, 1.0)
-    t1_b = np.clip((xi_e1[idx_b + 1] - x_mid[j0_b]) / h_seg[j0_b], 0.0, 1.0)
-    p_raw = np.maximum(0.5 - t0_b * (1.0 - t0_b), 0.5 - t1_b * (1.0 - t1_b))
-    p_pad = rd_up(2.0 * np.maximum(x_rad_s[j0_b], x_rad_s[j0_b + 1]) / h_seg_lo[j0_b])
-    peano_b = np.minimum(0.5, rd_up(p_raw + p_pad))
-    ed_b = rd_up(rd_up(rd_up(rd_up((del_l[j0_b] + del_r[j0_b]) / h_seg_lo[j0_b]) +
-                 rd_up(peano_b * rd_up(r2_seg[j0_b] * h_seg_hi[j0_b]))) +
-             rd_up(0.5 * rd_up(np.abs(c2_seg[j0_b]) * dxi1))) / dfxi_lo[j0_b])
-    dxi1_sq = rd_up(dxi1 * dxi1)
-    for kk in np.where(strad)[0]:
-      a_, b_ = int(j0_b[kk]), int(j1_b[kk]) + 1
-      d2_m = float(d2_abs_seg[a_:b_].max())
-      ev_b[kk] = rd_up(float(eps_quad_seg[a_:b_].max()) + rd_up(0.125 * rd_up(d2_m * dxi1_sq)))
-      ed_b[kk] = rd_up(rd_up(float(eps_der_seg[a_:b_].max()) + rd_up(d2_m * dxi1)) / float(dfxi_lo[a_:b_].min()))
-    eps_val_bin[idx_b] = ev_b; eps_der_rel_bin[idx_b] = ed_b
-  j_gam = int(np.searchsorted(xi_e1, xi_g_m) - 1)
-  ylo1 = np.minimum(ye1[:-1], ye1[1:]); yhi1 = np.maximum(ye1[:-1], ye1[1:])
-  src_j = np.concatenate([np.arange(j_gam), [j_gam, j_gam], np.arange(j_gam + 1, M1)])
-  wt_j = np.ones(M1 + 1)
-  wt_j[j_gam] = (xi_g_m - xi_e1[j_gam]) / dxi1; wt_j[j_gam + 1] = (xi_e1[j_gam + 1] - xi_g_m) / dxi1
-  ylo_s = np.concatenate([ylo1[:j_gam], [p0_xi_m, p0_xi_m], ylo1[j_gam+1:]])
-  yhi_s = np.concatenate([yhi1[:j_gam], [ye1[j_gam], ye1[j_gam+1]], yhi1[j_gam+1:]])
-  span_s = yhi_s - ylo_s
-  k0_s = np.clip(np.floor(ylo_s / dxi1).astype(np.int64), 0, M1 - 1)
-  k1_s = np.clip(np.floor(yhi_s / dxi1).astype(np.int64), 0, M1 - 1)
-  same_b = (k0_s == k1_s) | (span_s <= 1e-15); has_mid = (k1_s >= k0_s + 2) & (~same_b)
-  safe_sp = np.where(same_b, 1.0, span_s)
-  ov0 = np.where(same_b, 1.0, (np.minimum(yhi_s, (k0_s + 1)*dxi1) - ylo_s) / safe_sp)
-  ov1 = np.where(same_b, 0.0, (yhi_s - np.maximum(ylo_s, k1_s*dxi1)) / safe_sp)
-  ov_mid = np.where(has_mid, dxi1 / safe_sp, 0.0)
-  def matvec_P1(v):
-    vw = v[src_j] * wt_j
-    out_v = np.zeros(M1)
-    np.add.at(out_v, k0_s, vw * ov0)
-    np.add.at(out_v, k1_s, vw * ov1)
-    if np.any(has_mid):
-      diff = np.zeros(M1 + 1); idx_m = np.where(has_mid)[0]
-      val_m = vw[idx_m] * ov_mid[idx_m]
-      np.add.at(diff, k0_s[idx_m] + 1, val_m); np.add.at(diff, k1_s[idx_m], -val_m)
-      out_v += np.cumsum(diff[:-1])
-    return out_v
-  def matvec_P1_certified_residual(v):
-    """Exact residual ||P1 v - v||_1 WITHOUT cumsum rounding accumulation!"""
-    vw = v[src_j] * wt_j
-    out_v = np.zeros(M1)
-    np.add.at(out_v, k0_s, vw * ov0)
-    np.add.at(out_v, k1_s, vw * ov1)
-    mid_span = np.where(has_mid, k1_s - k0_s - 1, 0)
-    max_direct = 24
-    for off in range(1, max_direct + 1):
-      sel = mid_span >= off
-      if not np.any(sel): break
-      np.add.at(out_v, k0_s[sel] + off, vw[sel] * ov_mid[sel])
-    big = np.where(mid_span > max_direct)[0]
-    for idx_b in big:
-      out_v[k0_s[idx_b] + max_direct + 1 : k1_s[idx_b]] += vw[idx_b] * ov_mid[idx_b]
-    return rd_up(float(np.sum(np.abs(out_v - v))) + rd_up(4.0 * gam_M1))
-  v1 = np.ones(M1) / M1
-  for it in range(200):
-    v1_n = matvec_P1(v1); res_v1 = float(np.sum(np.abs(v1_n - v1))); v1 = v1_n
-    if res_v1 < 1e-12: break
-  v1 = np.maximum(0.0, v1)
-  v1[0] = 0.0; v1[-1] = 0.0
-  v1 /= np.sum(v1)
-  assert v1[0] == 0.0 and v1[-1] == 0.0, f"v1 endpoints nonzero: {v1[0]}, {v1[-1]}"
+  def build_ye1():
+    ye1_ = np.zeros(M1 + 1)
+    for name_, is_R_ in [("N_L+", False), ("N_R+", True)]:
+      sk_ = side_knots[name_]
+      xm_, ym_, hs_, c2_, ns_ = sk_["x_mid"], sk_["y_mid"], sk_["h_seg"], sk_["c2_seg"], sk_["ns_seg"]
+      idx_p_ = np.where((xi_e1 > xi_g_m) if is_R_ else (xi_e1 <= xi_g_m))[0]
+      for c0_ in range(0, len(idx_p_), 500_000):
+        ip_ = idx_p_[c0_:c0_+500_000]; xp_ = xi_e1[ip_]
+        jj_ = np.clip(np.searchsorted(xm_, xp_, side="right") - 1, 0, ns_ - 1)
+        dxl_ = xp_ - xm_[jj_]; dxr_ = xp_ - xm_[jj_ + 1]
+        ts_ = np.clip(dxl_ / hs_[jj_], 0.0, 1.0)
+        yq_ = (1.0 - ts_) * ym_[jj_] + ts_ * ym_[jj_ + 1] + 0.5 * c2_[jj_] * dxl_ * dxr_
+        if is_R_:
+          yq_ = np.where(xp_ < xm_[0], p0_xi_m + (ym_[0] - p0_xi_m) * np.clip((xp_ - xi_g_m) / max(xm_[0] - xi_g_m, 1e-15), 0.0, 1.0), yq_)
+        else:
+          yq_ = np.where(xp_ > xm_[-1], p0_xi_m + (ym_[-1] - p0_xi_m) * np.clip((xi_g_m - xp_) / max(xi_g_m - xm_[-1], 1e-15), 0.0, 1.0), yq_)
+        assert np.all((yq_ >= 0.0) & (yq_ <= xi_tot_m))
+        ye1_[ip_] = yq_
+    return ye1_
+  ye1 = build_ye1()
   gam_M1 = rd_up((M1 * u_eps) / (1.0 - M1 * u_eps))
-  res_v1_cert = matvec_P1_certified_residual(v1)
-  rho1 = v1 / dxi1
-  var_rho1 = rd_up(float(np.sum(np.abs(np.diff(rho1)))) * rd_up(1.0 + 3.0 * gam_M1))
+  def solve_P1():
+    j_gam_ = int(np.searchsorted(xi_e1, xi_g_m) - 1)
+    ylo1_ = np.minimum(ye1[:-1], ye1[1:]); yhi1_ = np.maximum(ye1[:-1], ye1[1:])
+    ylo_s_ = np.concatenate([ylo1_[:j_gam_], [p0_xi_m, p0_xi_m], ylo1_[j_gam_+1:]])
+    yhi_s_ = np.concatenate([yhi1_[:j_gam_], [ye1[j_gam_], ye1[j_gam_+1]], yhi1_[j_gam_+1:]])
+    del ylo1_, yhi1_
+    k0_s_ = np.clip(np.floor(ylo_s_ / dxi1).astype(np.int32), 0, M1 - 1)
+    k1_s_ = np.clip(np.floor(yhi_s_ / dxi1).astype(np.int32), 0, M1 - 1)
+    span_s_ = yhi_s_ - ylo_s_
+    same_b_ = (k0_s_ == k1_s_) | (span_s_ <= 1e-15)
+    has_mid_ = (k1_s_ >= k0_s_ + 2) & (~same_b_)
+    safe_sp_ = np.where(same_b_, 1.0, span_s_); del span_s_
+    ov0_ = np.where(same_b_, 1.0, (np.minimum(yhi_s_, (k0_s_ + 1)*dxi1) - ylo_s_) / safe_sp_)
+    ov1_ = np.where(same_b_, 0.0, (yhi_s_ - np.maximum(ylo_s_, k1_s_*dxi1)) / safe_sp_)
+    idx_m_ = np.where(has_mid_)[0].astype(np.int32)
+    ov_mid_m_ = dxi1 / safe_sp_[idx_m_]
+    del ylo_s_, yhi_s_, same_b_, safe_sp_, has_mid_
+    src_j_ = np.concatenate([np.arange(j_gam_, dtype=np.int32), np.array([j_gam_, j_gam_], dtype=np.int32), np.arange(j_gam_ + 1, M1, dtype=np.int32)])
+    wt_g0_ = (xi_g_m - xi_e1[j_gam_]) / dxi1; wt_g1_ = (xi_e1[j_gam_ + 1] - xi_g_m) / dxi1
+    k0_m_ = k0_s_[idx_m_]; k1_m_ = k1_s_[idx_m_]
+    def mv_p1(v_):
+      vw_ = v_[src_j_]; vw_[j_gam_] *= wt_g0_; vw_[j_gam_ + 1] *= wt_g1_
+      out_v_ = np.zeros(M1)
+      np.add.at(out_v_, k0_s_, vw_ * ov0_)
+      np.add.at(out_v_, k1_s_, vw_ * ov1_)
+      if len(idx_m_) > 0:
+        diff_ = np.zeros(M1 + 1)
+        val_m_ = vw_[idx_m_] * ov_mid_m_
+        np.add.at(diff_, k0_m_ + 1, val_m_); np.add.at(diff_, k1_m_, -val_m_)
+        out_v_ += np.cumsum(diff_[:-1])
+      return out_v_
+    v1_ = np.ones(M1) / M1
+    for it_ in range(200):
+      v1_n_ = mv_p1(v1_); res_v1_ = float(np.sum(np.abs(v1_n_ - v1_))); v1_ = v1_n_
+      if res_v1_ < 1e-12: break
+    v1_ = np.maximum(0.0, v1_); v1_[0] = 0.0; v1_[-1] = 0.0; v1_ /= np.sum(v1_)
+    assert v1_[0] == 0.0 and v1_[-1] == 0.0, f"v1 endpoints nonzero: {v1_[0]}, {v1_[-1]}"
+    vw_ = v1_[src_j_]; vw_[j_gam_] *= wt_g0_; vw_[j_gam_ + 1] *= wt_g1_
+    out_v_ = np.zeros(M1)
+    np.add.at(out_v_, k0_s_, vw_ * ov0_)
+    np.add.at(out_v_, k1_s_, vw_ * ov1_)
+    if len(idx_m_) > 0:
+      mid_span_m_ = k1_m_ - k0_m_ - 1
+      vw_m_ = vw_[idx_m_] * ov_mid_m_
+      max_direct_ = 24
+      for off_ in range(1, max_direct_ + 1):
+        sel_ = mid_span_m_ >= off_
+        if not np.any(sel_): break
+        np.add.at(out_v_, k0_m_[sel_] + off_, vw_m_[sel_])
+      for ib_ in np.where(mid_span_m_ > max_direct_)[0]:
+        out_v_[k0_m_[ib_] + max_direct_ + 1 : k1_m_[ib_]] += vw_m_[ib_]
+    res_cert_ = rd_up(float(np.sum(np.abs(out_v_ - v1_))) + rd_up(4.0 * gam_M1))
+    return v1_, res_cert_, it_
+  v1, res_v1_cert, it = solve_P1()
+  rho1_max_val = rd_up(float(v1.max()) / dxi1)
+  var_rho1 = rd_up(rd_up(float(np.sum(np.abs(np.diff(v1)))) / dxi1) * rd_up(1.0 + 3.0 * gam_M1))
   hw_gr_hi = rd_up(psi.w_max / rd_dn(float(eval_w_iv(iv_pt(u_min, u_max))[0][0][0]) * df_gr_lo))
-  var_L_rho1 = rd_up(rd_up(alpha_ly * var_rho1) + B_ly + rd_up(2.0 * hw_gr_hi * float(rho1.max())))
-  print(f"[7B] Fine M1={M1} ({time.time()-t7b:.2f}s, {it+1} iters): res={res_v1_cert:.2e}, max(rho1)={rho1.max():.5f}, Var(rho1)={var_rho1:.5f}")
-  q_e1_iv = psi_inv_fast(xi_e1)
-  q_e1_lo, q_e1_hi = q_e1_iv[0], q_e1_iv[1]
+  var_L_rho1 = rd_up(rd_up(alpha_ly * var_rho1) + B_ly + rd_up(2.0 * hw_gr_hi * rho1_max_val))
+  print(f"[7B] Fine M1={M1} ({time.time()-t7b:.2f}s, {it+1} iters): res={res_v1_cert:.2e}, max(rho1)={rho1_max_val:.5f}, Var(rho1)={var_rho1:.5f}")
+  def build_eps_bins():
+    ev_all_ = np.zeros(M1); ed_all_ = np.zeros(M1)
+    dxi1_sq_ = rd_up(dxi1 * dxi1)
+    for name_, is_R_ in [("N_L+", False), ("N_R+", True)]:
+      sk_ = side_knots[name_]
+      xm_, hs_, hsl_, hsh_ = sk_["x_mid"], sk_["h_seg"], sk_["h_seg_lo"], sk_["h_seg_hi"]
+      c2_, r2_, d2a_ = sk_["c2_seg"], sk_["r2_seg"], sk_["d2_abs_seg"]
+      dfl_, dl_, dr_, eqs_, ns_, xr_ = sk_["dfxi_lo"], sk_["del_l"], sk_["del_r"], sk_["eps_quad_seg"], sk_["ns_seg"], sk_["x_rad"]
+      ev_seg_ = rd_up(eqs_ + rd_up(0.125 * rd_up(np.abs(c2_) * dxi1_sq_)))
+      ed_seg_ = rd_up(rd_up(rd_up((dl_ + dr_) / hsl_) + rd_up(0.5 * rd_up(r2_ * hsh_))) + rd_up(0.5 * rd_up(np.abs(c2_) * dxi1)))
+      idx_b_ = np.where((xi_e1[:-1] >= xm_[0]) & (xi_e1[1:] <= xm_[-1]))[0]
+      for c0_ in range(0, len(idx_b_), 500_000):
+        ib_ = idx_b_[c0_:c0_+500_000]
+        x0_ = xi_e1[ib_]; x1_ = xi_e1[ib_ + 1]
+        j0_ = np.clip(np.searchsorted(xm_, x0_, side="right") - 1, 0, ns_ - 1)
+        j1_ = np.clip(np.searchsorted(xm_, x1_, side="right") - 1, 0, ns_ - 1)
+        ev_b_ = ev_seg_[j0_].copy()
+        t0_ = np.clip((x0_ - xm_[j0_]) / hs_[j0_], 0.0, 1.0)
+        t1_ = np.clip((x1_ - xm_[j0_]) / hs_[j0_], 0.0, 1.0)
+        p_raw_ = np.maximum(0.5 - t0_ * (1.0 - t0_), 0.5 - t1_ * (1.0 - t1_))
+        p_pad_ = rd_up(2.0 * np.maximum(xr_[j0_], xr_[j0_ + 1]) / hsl_[j0_])
+        peano_ = np.minimum(0.5, rd_up(p_raw_ + p_pad_))
+        ed_b_ = rd_up(rd_up(rd_up(rd_up((dl_[j0_] + dr_[j0_]) / hsl_[j0_]) +
+                     rd_up(peano_ * rd_up(r2_[j0_] * hsh_[j0_]))) +
+                 rd_up(0.5 * rd_up(np.abs(c2_[j0_]) * dxi1))) / dfl_[j0_])
+        for kk_ in np.where(j1_ > j0_)[0]:
+          a_, b_ = int(j0_[kk_]), int(j1_[kk_]) + 1
+          d2_m_ = float(d2a_[a_:b_].max())
+          ev_b_[kk_] = rd_up(float(eqs_[a_:b_].max()) + rd_up(0.125 * rd_up(d2_m_ * dxi1_sq_)))
+          ed_b_[kk_] = rd_up(rd_up(float(ed_seg_[a_:b_].max()) + rd_up(d2_m_ * dxi1)) / float(dfl_[a_:b_].min()))
+        ev_all_[ib_] = ev_b_; ed_all_[ib_] = ed_b_
+    return ev_all_, ed_all_
+  eps_val_bin, eps_der_rel_bin = build_eps_bins()
+  q_e1_lo = np.empty(M1 + 1); q_e1_hi = np.empty(M1 + 1)
+  for c0_ in range(0, M1 + 1, 500_000):
+    c1_ = min(M1 + 1, c0_ + 500_000)
+    ql_, qh_ = psi_inv_fast(xi_e1[c0_:c1_])
+    q_e1_lo[c0_:c1_] = ql_; q_e1_hi[c0_:c1_] = qh_
   eps_jac_bin = np.zeros(M1)
   phi_lo_b = np.full(M1, np.inf); phi_hi_b = np.full(M1, -np.inf)
   tau_lo_b = np.full(M1, np.inf); tau_hi_b = np.full(M1, -np.inf)
-  L_phi_bin = np.zeros(M1); L_tau_bin = np.zeros(M1); ej_q_bin = np.zeros(M1)
+  has_L_bin = np.zeros(M1, dtype=bool)
   for name, is_R in [("N_R+", True), ("N_L+", False)]:
     o = outer_res[name]; ql_o, qh_o = o["q_span_f"]
     for b in range(len(ql_o)):
@@ -2873,9 +2890,7 @@ def main():
         phi_lo_b[i0:i1] = np.minimum(phi_lo_b[i0:i1], o["phi"][0][b])
         phi_hi_b[i0:i1] = np.maximum(phi_hi_b[i0:i1], o["phi"][1][b])
         eps_jac_bin[i0:i1] = np.maximum(eps_jac_bin[i0:i1], o["eps_jac"][b])
-        L_phi_bin[i0:i1] = np.maximum(L_phi_bin[i0:i1], o["L_phi"][b])
-        L_tau_bin[i0:i1] = np.maximum(L_tau_bin[i0:i1], o["L_tau"][b])
-        ej_q_bin[i0:i1] = np.maximum(ej_q_bin[i0:i1], o["ej_q"][b])
+        if o["L_phi"][b] > 0.0 and o["L_tau"][b] > 0.0: has_L_bin[i0:i1] = True
     ab = stageAB_boxes[name]; ql_a, qh_a = ab["q_span_f"]
     for b in range(len(ql_a)):
       i0 = max(0, int(np.searchsorted(q_e1_hi, ql_a[b], side="right") - 1))
@@ -2906,13 +2921,14 @@ def main():
         Lp_seg[s] = float(o["L_phi"][ov_s].max())
         Lt_seg[s] = float(o["L_tau"][ov_s].max())
         ej_seg[s] = float(o["ej_q"][ov_s].max())
-    in_o = (q_e1_lo[:-1] >= qs_k[0]) & (q_e1_hi[1:] <= qs_k[-1]) & (L_phi_bin > 0.0) & (L_tau_bin > 0.0)
-    ib = np.where(in_o)[0]
-    if len(ib) > 0:
+    ib_all = np.where((q_e1_lo[:-1] >= qs_k[0]) & (q_e1_hi[1:] <= qs_k[-1]) & has_L_bin)[0]
+    for c0_ in range(0, len(ib_all), 500_000):
+      ib = ib_all[c0_:c0_+500_000]
       qm_b = 0.5 * (q_e1_lo[ib] + q_e1_hi[ib + 1])
       kk = np.clip(np.searchsorted(qs_k, qm_b) - 1, 0, nks - 1)
       wholly = (q_e1_lo[ib] >= qs_k[kk]) & (q_e1_hi[ib + 1] <= qs_k[kk + 1]) & (Lp_seg[kk] > 0.0)
       ib = ib[wholly]; kk = kk[wholly]; qm_b = qm_b[wholly]
+      if len(ib) == 0: continue
       use_r = (qs_k[kk + 1] - qm_b) < (qm_b - qs_k[kk])
       kn = np.where(use_r, kk + 1, kk)
       dist_q = rd_up(np.maximum(np.abs(q_e1_hi[ib + 1] - qs_k[kn]), np.abs(qs_k[kn] - q_e1_lo[ib])))
@@ -2924,11 +2940,12 @@ def main():
       tau_lo_b[ib] = np.maximum(tau_lo_b[ib], rd_dn(tl_k[kn] - t_rad))
       tau_hi_b[ib] = np.minimum(tau_hi_b[ib], rd_up(th_k[kn] + t_rad))
       assert np.all(phi_lo_b[ib] <= phi_hi_b[ib]) and np.all(tau_lo_b[ib] <= tau_hi_b[ib])
+  del has_L_bin
   gr_mask = (~np.isfinite(tau_hi_b)) | ((q_e1_lo[:-1] <= q_gr_hi_ex) & (q_e1_hi[1:] >= q_gr_lo_ex))
   fine_gr_mask = gr_mask | (eps_val_bin == 0.0)
-  ok_sl = (~fine_gr_mask) & (eps_der_rel_bin < 0.25) & (eps_jac_bin < 0.25) & (np.abs(ye1[1:] - ye1[:-1]) > 0.0)
-  isl = np.where(ok_sl)[0]
-  if len(isl) > 0:
+  isl_all = np.where((~fine_gr_mask) & (eps_der_rel_bin < 0.25) & (eps_jac_bin < 0.25) & (np.abs(ye1[1:] - ye1[:-1]) > 0.0))[0]
+  for c0_ in range(0, len(isl_all), 250_000):
+    isl = isl_all[c0_:c0_+250_000]
     dxi1_iv = (rd_dn(xi_e1[isl + 1] - xi_e1[isl]), rd_up(xi_e1[isl + 1] - xi_e1[isl]))
     dy_sl = (rd_dn(np.abs(ye1[isl + 1] - ye1[isl])), rd_up(np.abs(ye1[isl + 1] - ye1[isl])))
     sl_iv = iv_div(dy_sl, dxi1_iv)
@@ -2946,6 +2963,7 @@ def main():
     phi_lo_b[isl] = np.maximum(phi_lo_b[isl], rd_dn(phi0_sl[0] - ej_p_sl))
     phi_hi_b[isl] = np.minimum(phi_hi_b[isl], rd_up(phi0_sl[1] + ej_p_sl))
     assert np.all(phi_lo_b[isl] <= phi_hi_b[isl])
+  del ye1, isl_all
   tau_ab_on_gr = np.where(np.isfinite(tau_hi_b[gr_mask]), tau_hi_b[gr_mask], 0.0)
   phi_ab_on_gr = np.where(np.isfinite(phi_hi_b[gr_mask]), phi_hi_b[gr_mask], 0.0)
   dkt_max_all = float(iv_abs(dkt_s)[1].max()); kt_max_all = float(iv_abs(kt_s)[1].max())
@@ -2965,57 +2983,65 @@ def main():
   print(f"    G_R bin count: {int(np.sum(gr_mask))} (fine_gr={int(np.sum(fine_gr_mask))}, q width = {float(np.sum((q_e1_hi[1:]-q_e1_lo[:-1])[gr_mask])):.6f})")
   # [7C] 100% Rigorous L1 Density Error e_L1 (with EXACT Bin-by-Bin Weighted-Variation Perturbation Lemma!)
   rho_xi_inf = rd_up(0.5 * C_BV_xi)
-  near_mono_m = (q_e1_lo[:-1] < q_near_R_hi) & (q_e1_hi[1:] > q_near_L_lo)
-  hw_near_tot = rd_up(rd_up(outer_res["N_L+"]["hw_near_max"] + outer_res["N_R+"]["hw_near_max"]) + rd_up(2.0 * B_out * dxi1))
-  rho1_max_val = float(rho1.max())
-  dq_c1_all = np.abs(0.5 * (q_e1_lo[:-1] + q_e1_hi[1:]) - U_GAM)
-  near_band_cuts = [0.0005, 0.005, 0.03]
-  hw_band_hi = []; hw_band_side = []
-  for dc in near_band_cuts:
-    h_c = 0.0; h_max_s = 0.0
-    for nm_s, is_R_s in (("N_R+", True), ("N_L+", False)):
-      ab_s = stageAB_boxes[nm_s]
-      ql_s, qh_s = ab_s["q_span_ctr"]
-      m_dc = (ql_s <= U_GAM + dc + 1e-4) if is_R_s else (qh_s >= U_GAM - dc - 1e-4)
-      hs_v = float(ab_s["hw_hi_bA"][m_dc].max()) if np.any(m_dc) else float(ab_s["hw_hi_bA"][0])
-      h_c = rd_up(h_c + hs_v); h_max_s = max(h_max_s, hs_v)
-    hw_band_hi.append(rd_up(h_c + rd_up(2.0 * B_out * dxi1)))
-    hw_band_side.append(rd_up(h_max_s + rd_up(B_out * dxi1)))
-  hw_band_hi.append(hw_near_tot)
-  hw_band_side.append(rd_up(max(outer_res["N_L+"]["hw_near_max"], outer_res["N_R+"]["hw_near_max"]) + rd_up(B_out * dxi1)))
-  near_bands = []
-  hw_bin_ub = np.full(M1, alpha_ly)
-  prev_dc = 0.0
-  for bi_k, dc in enumerate(near_band_cuts + [1e9]):
-    bm = near_mono_m & (dq_c1_all >= prev_dc) & (dq_c1_all < dc)
-    near_bands.append((bm, hw_band_hi[bi_k]))
-    hw_bin_ub = np.where(bm, np.minimum(hw_bin_ub, hw_band_side[bi_k]), hw_bin_ub)
-    prev_dc = dc
-  hw_edge_ub = np.maximum(hw_bin_ub[:-1], hw_bin_ub[1:])
-  best_df1 = 1e9; best_df1_info = None
-  for ev_cut, ed_cut in ((5.0e-5, 0.08), (2.0e-4, 0.25), (1.0e-3, 0.60)):
-      fgm = fine_gr_mask | (eps_val_bin > ev_cut) | (eps_der_rel_bin > ed_cut)
-      if np.all(fgm): continue
-      rho1_g = np.where(fgm, 0.0, rho1)
-      ev_g = np.where(fgm, 0.0, eps_val_bin)
-      ev_edge = np.maximum(ev_g[:-1], ev_g[1:])
-      jump_err = rd_up(float(np.dot(rd_up(ev_edge * hw_edge_ub), np.abs(np.diff(rho1_g)))) * rd_up(1.0 + 3.0 * gam_M1))
-      out_m = (~fgm) & (~near_mono_m)
-      dhw_out_err = rd_up(rd_up(B_out * float(np.dot(v1[out_m], eps_val_bin[out_m]))) +
-                rd_up(3.0 * gam_M1 * B_out * (float(eps_val_bin[out_m].max()) if np.any(out_m) else 0.0)))
-      dhw_near_err = 0.0
-      for bm, hw_b_hi in near_bands:
-        m_bk = (~fgm) & bm
-        if np.any(m_bk):
-          dhw_near_err = rd_up(dhw_near_err + rd_up(float(eps_val_bin[m_bk].max()) * rd_up(rho1_max_val * hw_b_hi)))
-      ev_tot_err = rd_up(jump_err + rd_up(dhw_out_err + dhw_near_err))
-      ed_m = rd_up(float(np.dot(v1[~fgm], eps_der_rel_bin[~fgm])) + rd_up(3.0 * gam_M1 * float(eps_der_rel_bin[~fgm].max())))
-      gfm = rd_up(2.0 * float(np.sum(v1[fgm])) + rd_up(4.0 * gam_M1))
-      df1_c = rd_up(rd_up(0.5 * dxi1 * var_L_rho1) + ev_tot_err + ed_m + gfm + res_v1_cert)
-      if df1_c < best_df1:
-        best_df1 = df1_c; best_df1_info = (ev_tot_err, ed_m, gfm, int(np.sum(fgm)), fgm)
-  eps_val_max, eps_der_mean, gr_fine_mass, n_fgm, fgm_opt = best_df1_info
-  delta_fine_1 = best_df1
+  def eval_best_df1():
+    near_mono_m_ = (q_e1_lo[:-1] < q_near_R_hi) & (q_e1_hi[1:] > q_near_L_lo)
+    hw_near_tot_ = rd_up(rd_up(outer_res["N_L+"]["hw_near_max"] + outer_res["N_R+"]["hw_near_max"]) + rd_up(2.0 * B_out * dxi1))
+    dq_c1_ = np.abs(0.5 * (q_e1_lo[:-1] + q_e1_hi[1:]) - U_GAM)
+    near_band_cuts_ = [0.0005, 0.005, 0.03]
+    hw_band_hi_ = []; hw_band_side_ = []
+    for dc_ in near_band_cuts_:
+      h_c_ = 0.0; h_max_s_ = 0.0
+      for nm_s_, is_R_s_ in (("N_R+", True), ("N_L+", False)):
+        ab_s_ = stageAB_boxes[nm_s_]
+        ql_s_, qh_s_ = ab_s_["q_span_ctr"]
+        m_dc_ = (ql_s_ <= U_GAM + dc_ + 1e-4) if is_R_s_ else (qh_s_ >= U_GAM - dc_ - 1e-4)
+        hs_v_ = float(ab_s_["hw_hi_bA"][m_dc_].max()) if np.any(m_dc_) else float(ab_s_["hw_hi_bA"][0])
+        h_c_ = rd_up(h_c_ + hs_v_); h_max_s_ = max(h_max_s_, hs_v_)
+      hw_band_hi_.append(rd_up(h_c_ + rd_up(2.0 * B_out * dxi1)))
+      hw_band_side_.append(rd_up(h_max_s_ + rd_up(B_out * dxi1)))
+    hw_band_hi_.append(hw_near_tot_)
+    hw_band_side_.append(rd_up(max(outer_res["N_L+"]["hw_near_max"], outer_res["N_R+"]["hw_near_max"]) + rd_up(B_out * dxi1)))
+    near_bands_ = []
+    hw_bin_ub_ = np.full(M1, alpha_ly)
+    prev_dc_ = 0.0
+    for bi_k_, dc_ in enumerate(near_band_cuts_ + [1e9]):
+      bm_ = near_mono_m_ & (dq_c1_ >= prev_dc_) & (dq_c1_ < dc_)
+      near_bands_.append((bm_, hw_band_hi_[bi_k_]))
+      hw_bin_ub_ = np.where(bm_, np.minimum(hw_bin_ub_, hw_band_side_[bi_k_]), hw_bin_ub_)
+      prev_dc_ = dc_
+    del dq_c1_
+    hw_edge_ub_ = np.maximum(hw_bin_ub_[:-1], hw_bin_ub_[1:]); del hw_bin_ub_
+    best_df1_ = 1e9; best_info_ = None
+    for ev_cut_, ed_cut_ in ((5.0e-5, 0.08), (2.0e-4, 0.25), (1.0e-3, 0.60)):
+      fgm_ = fine_gr_mask | (eps_val_bin > ev_cut_) | (eps_der_rel_bin > ed_cut_)
+      if np.all(fgm_): continue
+      jump_sum_ = 0.0
+      for c0_ in range(0, M1 - 1, 500_000):
+        c1_ = min(M1 - 1, c0_ + 500_000)
+        f_sl_ = fgm_[c0_:c1_+1]
+        r_sl_ = np.where(f_sl_, 0.0, v1[c0_:c1_+1] / dxi1)
+        e_sl_ = np.where(f_sl_, 0.0, eps_val_bin[c0_:c1_+1])
+        jump_sum_ = rd_up(jump_sum_ + float(np.dot(rd_up(np.maximum(e_sl_[:-1], e_sl_[1:]) * hw_edge_ub_[c0_:c1_]), np.abs(np.diff(r_sl_)))))
+      jump_err_ = rd_up(jump_sum_ * rd_up(1.0 + 3.0 * gam_M1))
+      out_m_ = (~fgm_) & (~near_mono_m_)
+      dhw_out_err_ = rd_up(rd_up(B_out * float(np.dot(v1[out_m_], eps_val_bin[out_m_]))) +
+                rd_up(3.0 * gam_M1 * B_out * (float(eps_val_bin[out_m_].max()) if np.any(out_m_) else 0.0)))
+      del out_m_
+      dhw_near_err_ = 0.0
+      for bm_, hw_b_hi_ in near_bands_:
+        m_bk_ = (~fgm_) & bm_
+        if np.any(m_bk_):
+          dhw_near_err_ = rd_up(dhw_near_err_ + rd_up(float(eps_val_bin[m_bk_].max()) * rd_up(rho1_max_val * hw_b_hi_)))
+      ev_tot_err_ = rd_up(jump_err_ + rd_up(dhw_out_err_ + dhw_near_err_))
+      nfgm_ = ~fgm_
+      ed_m_ = rd_up(float(np.dot(v1[nfgm_], eps_der_rel_bin[nfgm_])) + rd_up(3.0 * gam_M1 * float(eps_der_rel_bin[nfgm_].max())))
+      gfm_ = rd_up(2.0 * float(np.sum(v1[fgm_])) + rd_up(4.0 * gam_M1))
+      df1_c_ = rd_up(rd_up(0.5 * dxi1 * var_L_rho1) + ev_tot_err_ + ed_m_ + gfm_ + res_v1_cert)
+      if df1_c_ < best_df1_:
+        best_df1_ = df1_c_; best_info_ = (ev_tot_err_, ed_m_, gfm_, int(np.sum(fgm_)))
+    return best_df1_, best_info_
+  delta_fine_1, (eps_val_max, eps_der_mean, gr_fine_mass, n_fgm) = eval_best_df1()
+  del eps_val_bin, eps_der_rel_bin, fine_gr_mask
   assert float(stageAB_boxes["N_R+"]["q_span_ctr"][0].min()) <= q_gr_hi_ex
   assert float(stageAB_boxes["N_L+"]["q_span_ctr"][1].max()) >= q_gr_lo_ex
   strict_in_gr = (q_e1_lo[:-1] >= q_gr_lo_ex) & (q_e1_hi[1:] <= q_gr_hi_ex)
@@ -3045,6 +3071,7 @@ def main():
       atom_v_l.append(float(ej_k[cov].max())); atom_dx_l.append(rd_up(pts[j_ + 1] - pts[j_]))
   atom_v = np.array(atom_v_l, dtype=np.float64); atom_dx = np.array(atom_dx_l, dtype=np.float64)
   dxi1_hi = float(rd_up(xi_e1[1:] - xi_e1[:-1]).max())
+  del xi_e1, strict_in_gr, eps_jac_bin
   end_jump_gr = rd_up(rd_up(stageAB_boxes["N_R+"]["end_jump_fac"] + stageAB_boxes["N_L+"]["end_jump_fac"]) * rho_xi_inf)
   M_eh_all = max(ab_M_eh_max, out_M_eh_max)
   V_eh_all = rd_up(ab_V_eh_tot + out_V_eh_tot)
@@ -3080,16 +3107,18 @@ def main():
         if e_c < best_eL1:
           best_eL1 = e_c; best_cfg = (n_c, k0_c, th_c, denom_c, tk0_c, tf_c, t2d_c, M_jac, eps_jac_mean, ej_ex)
   assert best_cfg is not None
+  del ej_non_gr, near_ej_mask
   n_opt, k0_opt, th_opt, denom_L1, term_k0, term_fine, term_2d, M_jac_opt, ej_m_opt, ej_ex_opt = best_cfg
   e_L1 = best_eL1
   print(f"[7C] Rigorous L1 error (n={n_opt}, k0={k0_opt}, th={th_opt:.4f}, M_jac={M_jac_opt:.1e}, ej={ej_m_opt:.2e}/ex={ej_ex_opt:.2e}): term_k0={term_k0:.5f}, term_fine={term_fine:.5f}, term_2d={term_2d:.5f}, denom={denom_L1:.4f} -> e_L1 <= {e_L1:.5f}")
   # [8] Clipped-Excess Rigorous Integration -> Exact [lo, hi]
-  tau_m = 0.5 * (tau_lo_b + tau_hi_b); phi_m = 0.5 * (phi_lo_b + phi_hi_b)
-  lam0 = float(np.dot(v1, phi_m) / np.dot(v1, tau_m))
-  print(f"    [8 debug] lam0={lam0:.6f}, mean(phi_w)={float(np.dot(v1, phi_hi_b - phi_lo_b)):.5f}, mean(tau_w)={float(np.dot(v1, tau_hi_b - tau_lo_b)):.5f}")
+  lam0 = float((0.5 * (float(np.dot(v1, phi_lo_b)) + float(np.dot(v1, phi_hi_b)))) /
+         (0.5 * (float(np.dot(v1, tau_lo_b)) + float(np.dot(v1, tau_hi_b)))))
+  print(f"    [8 debug] lam0={lam0:.6f}, mean(phi_w)={float(np.dot(v1, phi_hi_b) - np.dot(v1, phi_lo_b)):.5f}, mean(tau_w)={float(np.dot(v1, tau_hi_b) - np.dot(v1, tau_lo_b)):.5f}")
   rho_q_inf = rd_up(rho_xi_inf * psi.w_max)
   dq_dut_gr_hi = rd_up(a_coh_hi / denom_kg_gr_leaf_lo)
   dq1_hi = rd_up(q_e1_hi[1:] - q_e1_lo[:-1])
+  del q_e1_lo, q_e1_hi
   dq_gr_bins = dq1_hi[gr_mask]
   T_lo = -1e9; T_hi = 1e9
   for M_tau in (1.4, 1.6, 1.8, 2.25):
@@ -3102,11 +3131,13 @@ def main():
     ex_tau_hi = rd_up(rho_q_inf * rd_up(rd_up(ex_tau_non_gr + ex_tau_gr_pad) + ex_tau_gr_an))
     T_lo = max(T_lo, rd_dn(rd_dn(float(np.dot(v1, tau_clip_lo)) - rd_up(3.0 * gam_M1 * M_tau)) - rd_up(half_osc_tau * e_L1)))
     T_hi = min(T_hi, rd_up(rd_up(float(np.dot(v1, tau_clip_hi)) + rd_up(3.0 * gam_M1 * M_tau)) + rd_up(half_osc_tau * e_L1) + ex_tau_hi))
+  del tau_clip_lo, tau_clip_hi
   assert T_lo > 0.5
   psi_lo_b = rd_dn(phi_lo_b - rd_up(lam0 * tau_hi_b))
   psi_hi_b = rd_up(phi_hi_b - rd_dn(lam0 * tau_lo_b))
   psi_gr_hi_val = rd_up(phi_gr_hi - rd_dn(lam0 * tau_gr_lo))
   psi_ab_on_gr = rd_up(phi_ab_on_gr - rd_dn(lam0 * tau_lo_b[gr_mask]))
+  del phi_lo_b, phi_hi_b, tau_lo_b, tau_hi_b
   best_lo = -1e9; best_hi = 1e9; best_Mc_lo = None; best_Mc_hi = None
   for M_cut in (2.0, 2.25, 2.5, 5.0, 5.25, 5.5):
     pc_lo = np.minimum(psi_lo_b, M_cut); pc_hi = np.minimum(psi_hi_b, M_cut)
