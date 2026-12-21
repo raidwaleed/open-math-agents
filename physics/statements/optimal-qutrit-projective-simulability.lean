@@ -6,7 +6,7 @@ import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 
 open scoped BigOperators Matrix ComplexOrder
 
-namespace Phys.optimal_qutrit_projective_simulability
+namespace OMA.Physics.optimal_qutrit_projective_simulability
 
 /-- A finite-outcome positive operator-valued measure (POVM) with `N ≥ 1` outcomes on `ℂ³`. -/
 def IsPOVM {N : ℕ} (hN : 0 < N) (E : Fin N → Matrix (Fin 3) (Fin 3) ℂ) : Prop :=
@@ -26,7 +26,7 @@ def IsPVM {N : ℕ} (P : Fin N → Matrix (Fin 3) (Fin 3) ℂ) : Prop :=
 /-- Conjecture (Cobucci et al., PRL 136, 060201, 2026; Open Quantum Problems N22):
 Every finite-outcome qutrit POVM `E` on `ℂ³` becomes projective-simulable on `ℂ³`
 at visibility `c = (1 + 4 cos(π / 9)) / 6`. -/
-theorem statement :
+theorem main :
     ∀ (N : ℕ) (hN : 0 < N) (E : Fin N → Matrix (Fin 3) (Fin 3) ℂ),
       IsPOVM hN E →
       ∃ (L : ℕ) (_ : 0 < L) (p : Fin L → ℝ) (P : Fin L → Fin N → Matrix (Fin 3) (Fin 3) ℂ),
@@ -38,4 +38,4 @@ theorem statement :
             ∑ j : Fin L, (p j : ℂ) • P j a) := by
   sorry
 
-end Phys.optimal_qutrit_projective_simulability
+end OMA.Physics.optimal_qutrit_projective_simulability
