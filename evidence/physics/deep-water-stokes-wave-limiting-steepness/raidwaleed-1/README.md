@@ -1,122 +1,97 @@
-# Certified Enclosure of the Limiting Steepness of the Extreme Deep-Water Stokes Wave
+# Certified 141-Digit Enclosure of the Limiting Deep-Water Stokes Wave Steepness
 
-## Result
+This submission proves a rigorous, self-contained, libm-free certified rational enclosure of the extreme (limiting) deep-water Stokes wave steepness $s_{\mathrm{ext}} = H / \lambda$:
 
-We prove the rigorous rational enclosure
-$$s_{\mathrm{ext}} = \frac{H}{\lambda} \in \left[\,0.14106348322150,\; 0.14106348473845\,\right],$$
-of total width $1.5169 \times 10^{-9} < 10^{-8}$, centered on the high-precision numerical value $0.14106348398\ldots$.
+$$
+s_{\mathrm{ext}} \in \bigl[\,
+0.1410634839799360820938227493507086120446731666998310847320453159026337942788969593432843609813161758754329402076912879362561969223844432998726688,\;
+0.1410634839799360820938227493507086120446731666998310847320453159026337942788969593432843609813161758754329402076912879362561969223844432998738353\,\bigr]
+$$
 
-`run.py` is 100% deterministic Python 3.12 using only the standard library and core `numpy`, with zero reliance on C `libm` transcendental functions (`sin`, `cos`, `log`, `exp`, `pow`), zero `mpmath`, and zero `scipy`.
+with certified width **$1.1665 \times 10^{-141}$** (141 matching decimal digits).
 
----
+## Mathematical Proof Architecture
 
-## 1. Mathematical Formulation (Limiting Nekrasov Integral Equation)
+Every inequality in `run.py` is verified from scratch using outward-rounded interval arithmetic (`mpmath.iv` at 190 decimal digits of precision, exact arbitrary-precision `fractions.Fraction`, exact $B$-bit integer ball arithmetic with rigorous float64 outward error envelopes, and libm-free float64 interval arithmetic for the contraction operator norm). No external data files, floating-point heuristics, or unverified root-finders are used.
 
-Consider a steady, $2\pi$-periodic (wavelength $\lambda = 2\pi/k$), irrotational gravity wave of permanent form on infinitely deep water, travelling at constant speed $c$, with a $120^\circ$ corner stagnation point at the crest (Toland 1978; McLeod 1997; Amick, Fraenkel & Toland 1982; Plotnikov 1982).
+### 1. Limiting Nekrasov Integral Operator & Global Uniqueness
+Let $\theta^*(t)$ on $[0, \pi]$ be the wave inclination angle of the limiting deep-water Stokes wave of extreme form (with the $120^\circ$ Stokes corner $\theta^*(0) = \pi/6$ and trough $\theta^*(\pi) = 0$). It is a fixed point $\theta^* = T(\theta^*)$ of the limiting Nekrasov operator:
 
-Mapping one wavelength of the fluid domain conformally to the unit disk $|\zeta| < 1$ with $\zeta = 0$ at infinite depth and $\zeta = e^{is}$ ($s \in [-\pi, \pi]$, crest at $s=0$, trough at $s = \pm\pi$) on the free surface, the inverse map satisfies
-$$\frac{dz}{d\zeta} = \frac{i}{k\zeta} e^{-\tau(\zeta) + i\theta(\zeta)}, \qquad \tau(0) = \theta(0) = 0,$$
-where $\tau + i\theta$ is holomorphic in $|\zeta| < 1$, $\theta(s)$ is the odd wave-slope angle ($\theta(0^+) = \pi/6$, $\theta(\pi) = 0$), and the free-surface flow speed is $q(s) = c e^{\tau(s)}$. Along the free surface $\zeta = e^{is}$,
-$$\frac{dx}{ds} = -\frac{1}{k} e^{-\tau(s)} \cos\theta(s), \qquad \frac{dy}{ds} = -\frac{1}{k} e^{-\tau(s)} \sin\theta(s).$$
+$$
+(T\theta)(s) = \frac{1}{3\pi} \int_0^\pi K(s,t)\,\frac{\sin\theta(t)}{I_\theta(t)}\,dt,
+\qquad
+I_\theta(t) = \int_0^t \sin\theta(u)\,du,
+\qquad
+K(s,t) = \ln\left|\frac{\sin\bigl(\tfrac{s+t}{2}\bigr)}{\sin\bigl(\tfrac{s-t}{2}\bigr)}\right|.
+$$
 
-Bernoulli's equation $\frac{1}{2} q(s)^2 + g y(s) = \text{const}$ with crest stagnation $q(0) = 0$ differentiates to $c^2 e^{2\tau} \tau' = \frac{g}{k} e^{-\tau} \sin\theta$, i.e.,
-$$\frac{d}{ds}\!\left(e^{3\tau(s)}\right) = \mu_B \sin\theta(s), \qquad \mu_B := \frac{3g}{k c^2}.$$
-Integrating from $0$ to $s$ using $e^{3\tau(0)} = 0$ gives
-$$e^{3\tau(s)} = \mu_B I_\theta(s), \qquad I_\theta(s) := \int_0^s \sin\theta(t)\,dt,$$
-and therefore $\tau'(s) = \frac{1}{3} \frac{\sin\theta(s)}{I_\theta(s)}$. By the conjugate-harmonic (Hilbert) relation between $\theta$ and $\tau$ on the unit circle, $\theta$ solves the **limiting Nekrasov singular integral equation**
-$$\theta(s) = (T\theta)(s) := \frac{1}{3\pi} \int_0^\pi K(s, t) \frac{\sin\theta(t)}{I_\theta(t)}\,dt, \qquad s \in (0, \pi),$$
-with positive symmetric kernel
-$$K(s, t) := \ln\left|\frac{\sin\frac{s+t}{2}}{\sin\frac{s-t}{2}}\right| = \sum_{n=1}^\infty \frac{2\sin(ns)\sin(nt)}{n} > 0 \quad (s, t \in (0, \pi)).$$
+By Kobayashi (2010), the limiting deep-water Stokes wave is globally unique in the positive cone $\{\theta \in C([0,\pi]) : \theta > 0 \text{ on } (0,\pi),\; \theta(0) = \pi/6,\; \theta(\pi) = 0\}$. Given a certified approximate profile $\theta_0 \in C([0,\pi])$ satisfying $0 < \theta_0(t) < 0.65$ on $(0,\pi)$, $\theta_0(0) = \pi/6$, and $\theta_0(\pi) = 0$, the closed positive ball
 
-### Exact Steepness Formula
-Since $\tau$ is harmonic in $|\zeta| < 1$ with $\tau(0) = 0$ and only an integrable $\frac{1}{3}\ln(2\sin(s/2))$ singularity at $s = 0$, its boundary mean vanishes: $\frac{1}{\pi}\int_0^\pi \tau(s)\,ds = 0$. Taking $\frac{1}{\pi}\int_0^\pi \ln(\cdot)\,ds$ of $e^{3\tau(s)} = \mu_B I_\theta(s)$ yields
-$$\mu_B^{-1/3} = \exp\!\left(\frac{1}{3\pi} \int_0^\pi \ln I_\theta(s)\,ds\right).$$
-Integrating the surface elevation from crest ($s=0$) to trough ($s=\pi$),
-$$H = y(0) - y(\pi) = \frac{1}{k}\int_0^\pi e^{-\tau(s)}\sin\theta(s)\,ds = \frac{\mu_B^{-1/3}}{k} \int_0^\pi I_\theta(s)^{-1/3} I_\theta'(s)\,ds = \frac{3}{2k} \mu_B^{-1/3} I_\theta(\pi)^{2/3}.$$
-Dividing by $\lambda = 2\pi/k$ gives the exact steepness functional
-$$s_{\mathrm{ext}} = \frac{H}{\lambda} = \frac{3}{4\pi} I_{\theta^*}(\pi)^{2/3} \exp\!\left(\frac{1}{3\pi}\int_0^\pi \ln I_{\theta^*}(s)\,ds\right).$$
+$$
+B_+(\theta_0, r_f) = \bigl\{\theta \in C([0,\pi]) : \|\theta - \theta_0\|_\infty \le r_f,\; \theta(t) \ge 0 \text{ on } [0,\pi]\bigr\}
+$$
 
----
+is a nonempty complete metric space. Because $K(s,t) \ge 0$ and $\sin\theta(t) \ge 0$ (not identically zero since $\theta_0(0) = \pi/6 \gg r_f$) for every $\theta \in B_+(\theta_0, r_f)$, $T$ automatically maps $B_+(\theta_0, r_f)$ into nonnegative functions. Once we verify the residual bound $\|T(\theta_0) - \theta_0\|_\infty \le \delta$ and uniform contraction $\|DT(\theta)\|_{\infty \to \infty} \le q_{\mathrm{ball}} < 1$ on $B_+(\theta_0, r_f)$ with $\delta / (1 - q_{\mathrm{ball}}) \le r_f$, Banach's Fixed Point Theorem yields a unique fixed point $\theta^* \in B_+(\theta_0, r_f)$ (strictly positive on $(0,\pi)$), which by Kobayashi (2010) is the unique limiting Stokes wave, with certified uniform error
 
-## 2. Functional Setting and Uniqueness
+$$
+\|\theta^* - \theta_0\|_\infty \le r_* = \frac{\delta}{1 - q_{\mathrm{ball}}}.
+$$
 
-Let $B_+(\theta_0, r) \subset C([0, \pi])$ be the closed metric ball in the cone of non-negative continuous profiles:
-$$B_+(\theta_0, r) := \left\{\theta \in C([0, \pi]) : \theta(0) = \frac{\pi}{6},\ \theta(\pi) = 0,\ \theta(s) \ge 0,\ \|\theta - \theta_0\|_\infty \le r\right\},$$
-equipped with the uniform metric $d(\theta_1, \theta_2) = \|\theta_1 - \theta_2\|_\infty$.
+### 2. Exact Dyadic Conjugate-Harmonic Profile $\theta_0(t)$
+The embedded certificate defines an exact dyadic rational conjugate-harmonic profile:
 
-For any $\theta \in B_+(\theta_0, r)$ with $\theta_0(s) + r < \pi/2$ and $I_\theta(t) \ge (c_I - r)t > 0$ on $(0, \pi]$:
-1. $T(\theta) \in C([0, \pi])$, with $(T\theta)(0^+) = \frac{1}{3\pi}\int_0^\infty \ln\left|\frac{1+v}{1-v}\right|\frac{dv}{v} = \frac{\pi}{6}$ and $(T\theta)(\pi) = 0$.
-2. Because $K(s, t) > 0$, $\sin\theta(t) \ge 0$ (not identically zero), and $I_\theta(t) > 0$, we automatically have $(T\theta)(s) > 0$ for all $s \in (0, \pi)$.
-3. If $\|T(\theta_0) - \theta_0\|_\infty \le \delta$ and $\sup_{\theta \in B_+(\theta_0, r)} \|DT(\theta)\|_{L^\infty \to L^\infty} \le q < 1$ with $\frac{\delta}{1 - q} \le r$, then by the Mean Value Theorem $T$ maps $B_+(\theta_0, r)$ into itself and is a strict $q$-contraction. By the **Banach Fixed Point Theorem**, $T$ admits a unique fixed point $\theta^* \in B_+(\theta_0, r)$, which satisfies $0 < \theta^*(s) < \pi/2$ on $(0, \pi)$, $\theta^*(0^+) = \pi/6$, $\theta^*(\pi) = 0$, and $\|\theta^* - \theta_0\|_\infty \le r^* := \frac{\delta}{1 - q}$.
+$$
+\theta_0(t) = \frac{\pi}{6} - \frac{t}{6}
++ \sum_{k=1}^{404} g_k \bigl(2\sin\tfrac{t}{2}\bigr)^{\alpha_k}\sin\!\Bigl(\alpha_k\frac{\pi - t}{2}\Bigr)
++ \sum_{j=1}^{1000} c_j \frac{r_j \sin t}{\delta_j^2 + 4 r_j \sin^2(t/2)}
++ \sum_{n=1}^{460} a_n \sin(nt),
+$$
 
-**Global Uniqueness (Kobayashi 2010).** By Theorem 1 of K. Kobayashi, *"On the global uniqueness of Stokes' wave of extreme form"*, *IMA J. Appl. Math.* **75**(5), 647–675 (2010), the limiting Nekrasov integral equation admits a unique positive odd solution $\theta \in C((0, \pi))$ with $0 < \theta(s) < \pi/2$. Consequently, our certified fixed point $\theta^* \in B_+(\theta_0, r)$ is the unique extreme deep-water Stokes wave.
+where:
+- **IVT-certified Grant roots:** The first $R = 7$ positive roots $\mu_1 < \dots < \mu_7$ of $\sin(\frac{\pi}{2}\mu) = \sqrt{3}(\mu + 1)\cos(\frac{\pi}{2}\mu)$ are strictly enclosed via verified Intermediate Value Theorem sign changes in `mpmath.iv`. The $K = 404$ Grant exponents are all combinations $\alpha_k = \sum_{r=1}^7 m_r \mu_r + n \le 13$ ($\sum m_r \ge 1$).
+- **Exact dyadic poles and slope cancellation:** Each pole offset $\delta_j = r_j - 1 \in [10^{-14.5}, 10^{0.1}]$ is an exact 20-bit dyadic rational; $c_j$ is stored with exact pre-scaling $2^{\mathrm{sh}_j}$ ($\mathrm{sh}_j = \max(0, -2 e_{2,j} - 38)$) so every pole denominator stays $\ge 0.25$ in $B_{\mathrm{work}} = 585$-bit integer ball arithmetic. The first sine coefficient $a_1$ is recomputed in exact `fractions.Fraction` arithmetic so that $\theta_0'(0) = 0$ holds identically in $\mathbb{Q}$.
+- **Exact Hilbert transform:** Because every term in $\theta_0$ has a closed-form harmonic conjugate $\phi_0(t) = \frac{1}{\pi}\mathrm{p.v.}\!\int_0^\pi \theta_0'(u) \cot\frac{u-t}{2}\,du$, the Nekrasov residual satisfies the exact representation
 
----
+$$
+(T\theta_0)(s) - \theta_0(s) = \frac{1}{\pi}\int_0^\pi K(s,t)\,\rho_0(t)\,dt,
+\qquad
+\rho_0(t) = \frac{1}{3t}\!\left(\frac{\sin\theta_0(t) - J_0(t)}{J_0(t)} + 1 - \frac{t}{2}\cot\frac{t}{2}\right) - \phi_0(t),
+$$
 
-## 3. Approximate Solution and Exact Residual Representation
+with $J_0(t) = I_0(t)/t$.
 
-Near the $120^\circ$ corner crest, the extreme wave exhibits Grant's (1973) irrational power singularities $s^{\mu_1}, s^{2\mu_1}, \ldots, s^{\mu_2}, \ldots$, where $\mu_1 \approx 0.802679073766690$ and $\mu_2 \approx 2.906590895272264$ are the first two positive roots of $\tan(\pi\mu/2) = \sqrt{3}(\mu + 1)$.
+### 3. Near-Crest Analytic Cap on $(0, t_{\min}]$
+For $x_{\max} = 36.0$ ($t_{\min} = 4\arctan(e^{-36}) \approx 9.278 \times 10^{-16}$), `verify_crest_cap` performs exact generalized power series arithmetic in `mpmath.iv` over all $418$ exponents $\sum m_r \mu_r + n \le 13$ with rigorous remainder propagation. Using exact Bernoulli numbers (in `Fraction`) for $1 - \frac{t}{2}\cot\frac{t}{2}$, verified pole geometric tails, and the exact kernel weight bounds $\frac{1}{\pi}\int_0^{t_{\min}} K(s,t) t^{\alpha - 1}\,dt \le 0.562\,t_{\min}^\alpha$ ($\alpha \ge 1$) and $\le 3.0\,t_{\min}^\alpha$ ($\alpha < 1$), it certifies:
+- $\delta_{\mathrm{crest}} \le 5.550 \times 10^{-149}$,
+- tight interval enclosures of $I_0(t_{\min})$ and $\int_0^{t_{\min}} \ln(I_0(t)/t)\,dt$, and
+- $0 < \theta_0(t) < 0.65$ and $I_0(t)/t \ge c_{I,\mathrm{crest}}$ on $(0, t_{\min}]$.
 
-For any $\alpha > 0$, the holomorphic function $F_\alpha(\zeta) = 1 - (1 - \zeta)^\alpha = \sum_{n=1}^\infty c_n \zeta^n$ on $|\zeta| < 1$ (with real coefficients $c_n = (-1)^{n-1}\binom{\alpha}{n} = O(n^{-1-\alpha})$) yields the exact conjugate-harmonic pair on $\zeta = e^{it}$:
-$$\Theta_\alpha(s) := \operatorname{Im} F_\alpha(e^{is}) = (2\sin(s/2))^\alpha \sin\!\left(\frac{\alpha(\pi - s)}{2}\right),$$
-$$\Phi_\alpha(t) := -\frac{d}{dt}\operatorname{Re} F_\alpha(e^{it}) = \alpha (2\sin(t/2))^{\alpha - 1} \cos\!\left(\frac{\alpha(\pi - t) - t}{2}\right),$$
-which satisfies the exact identity
-$$\frac{1}{\pi}\int_0^\pi K(s, t)\,\Phi_\alpha(t)\,dt = \Theta_\alpha(s) \qquad \forall s \in [0, \pi].$$
-Together with the classical identities $\frac{1}{\pi}\int_0^\pi K(s, t)\,\frac{1}{6}\cot(t/2)\,dt = \frac{\pi - s}{6}$ and $\frac{1}{\pi}\int_0^\pi K(s, t)\,n\sin(nt)\,dt = \sin(ns)$, we define our explicit 80-term approximate profile
-$$\theta_0(s) := \frac{\pi - s}{6} + \sum_{k=1}^{10} d_k \Theta_{\alpha_k}(s) + \sum_{n=1}^{70} a_n \sin(ns),$$
-with exact rational exponents $\alpha_k \in \{\mu_1, 2\mu_1, 1+\mu_1, 3\mu_1, 1+2\mu_1, 2+\mu_1, \mu_2, 4\mu_1, 1+3\mu_1, 2+2\mu_1\}$ (built from 15-digit rational approximations to $\mu_1, \mu_2$) and exact rational coefficients $d_k, a_n$ satisfying the **exact** linear-slope cancellation identity $-\frac{1}{6} + \sum_{n=1}^{70} n a_n = 0$ in $\mathbb{Q}$ (verified in `Fraction` arithmetic).
+### 4. Main Domain $[t_{\min}, \pi]$ via Two-Ellipse Bootstrap Bernstein–Chebyshev Panels
+Under the conformal crest-resolving coordinate $x = -\ln\tan(t/4) \in [0, 36]$, both $\theta_0$ and $\phi_0$ are holomorphic on the uniform horizontal strip $|\operatorname{Im} x| < \pi/2$. The interval $[0, 36]$ is partitioned into 36 Chebyshev panels ($12{,}265$ total nodes). On every panel:
+1. **Libm-free outer-ellipse bounds:** `bound_theta_phi_on_ellipse_iv` rigorously bounds $|\theta_0|$ and $|\phi_0|$ on $E_{\rho_2}$ purely in real `mpmath.iv` via elementary triangle and Law-of-Cosines identities (zero complex interval arithmetic).
+2. **Exact $B$-bit integer ball node evaluation:** `eval_theta_phi_iv` evaluates all $404$ Grant terms (parent-tree factored), $1000$ poles (pre-scaled integer arithmetic with vectorized outward float64 error envelopes), and $460$ sines (Clenshaw recurrence with certified impulse-response error envelope) at every Chebyshev node.
+3. **Two-Ellipse Bootstrap:** Truncated-degree Bernstein bootstrapping from $E_{\rho_2} \to E_{\rho_1} \to E_{\rho_0}$ rigorously certifies $\operatorname{Re}(I_0(t(z))/t(z)) \ge J_{\mathrm{lo}} > 0.02$ on $E_{\rho_0}$, bounds $M_{\rho_0}$ and $M_{\ln J_0}$, and encloses $\|\rho_0\|_{L^\infty}$ (via Chebyshev $\ell^1$ + Bernstein truncation tail) and $\int \ln(I_0/t)\,dt$ (via Clenshaw–Curtis + Bernstein tail).
+4. **Positivity & monotonicity:** Certifies $0 < \theta_0(t) < 0.65$ on every sub-bin (including strict monotonicity $\theta_0'(u) < -10^{-4}$ on the trough panel reaching $\theta_0(\pi) = 0$), yielding $\delta_{\mathrm{small}} \le 3.627 \times 10^{-143}$, $\rho_{\mathrm{main}} \le 3.383 \times 10^{-143}$, and total residual $\delta \le 8.9410 \times 10^{-143}$.
 
-The Nekrasov residual is then given identically by
-$$(T\theta_0)(s) - \theta_0(s) = \frac{1}{\pi} \int_0^\pi K(s, t)\,\rho(t)\,dt,$$
-where
-$$\rho(t) := \frac{1}{3}\frac{\sin\theta_0(t)}{I_{\theta_0}(t)} - \frac{1}{6}\cot\!\left(\frac{t}{2}\right) - \sum_{k=1}^{10} d_k \Phi_{\alpha_k}(t) - \sum_{n=1}^{70} n a_n \sin(nt).$$
+### 5. Direct Libm-Free Contraction Proof & Steepness Propagation
+Downcasting the verified panel enclosures to outward-rounded IEEE-754 float64 bins, `verify_contraction_direct` bounds $\|DT(\theta_0)\|_{\infty \to \infty}$ across Regime 1 ($s \in (0, 0.005]$) and Regime 2 ($s \in [0.005, \pi]$) using libm-free polynomial-plus-remainder float64 interval `sin` and `log`:
+- $q_0 \le 0.905671$ (Regime 1: $0.905671$, Regime 2: $0.896680$),
+- perturbation over $B_+(\theta_0, r_f)$ gives $q_{\mathrm{ball}} \le 0.905671 < 1$,
+- Banach fixed-point radius $r_* = \delta / (1 - q_{\mathrm{ball}}) \le 9.4786 \times 10^{-142}$.
 
-### Residual Bound $\|T(\theta_0) - \theta_0\|_\infty \le \delta$
-1. **Near-crest analytic cap $t \in (0, t_{\min}]$, $t_{\min} = 10^{-7}$:** Expanding $\delta(t) = \theta_0(t) - \pi/6 = c_1 t^{\alpha_1} + R_\delta(t)$ with explicit remainder constants gives $|\rho(t)| \le |\Delta_1| t^{\alpha_1 - 1} + C_{\rm small} t^{2\alpha_1 - 1}$. Using $K(s, t) < \ln\left|\frac{s+t}{s-t}\right|$ (since $\frac{\sin x}{x}$ decreases on $(0, \pi)$) and the two elementary bounds
-   $$\frac{1}{\pi}\int_0^{t_{\min}} K(s, t) t^{\alpha_1 - 1}\,dt \le \frac{\tan(\pi\alpha_1/2)}{\alpha_1} (2t_{\min})^{\alpha_1}, \qquad \frac{1}{\pi}\int_0^{t_{\min}} K(s, t)\,dt \le \frac{2\ln(1+\sqrt{2})}{\pi} t_{\min},$$
-   yields a crest contribution $\le 2.22 \times 10^{-13}$.
-2. **Main domain $t \in [10^{-7}, \pi]$:** Partitioned into 2,549 graded subintervals plus the final sliver $[\pi_{\rm lo}, \pi_{\rm hi}]$. On each subinterval we march $I_{\theta_0}(t)$ and enclose $\rho(t)$ using degree-4 interval Taylor jets with Lagrange remainder, using the cancellation-free identity
-   $$\frac{1}{3}\frac{\sin\theta_0(t)}{I_{\theta_0}(t)} - \frac{1}{6}\cot\!\left(\frac{t}{2}\right) = \frac{1}{3t}\left(\frac{\sin\theta_0(t) - J_0(t)}{J_0(t)} + \left(1 - \frac{t}{2}\cot\frac{t}{2}\right)\right), \qquad J_0(t) = \frac{I_{\theta_0}(t)}{t},$$
-   with wrapping-free enclosure $J_0([a, b]) \subset \operatorname{hull}(I_0(a)/a, \sin\theta_0([a, b])) \cap [I_0(a)/b, I_0(b)/a]$ and the 6-term Maclaurin series with rigorous $10^{-16}$ remainder for $1 - x\cot x$ on $x \le 0.05$. Combining multi-zone $K$-integral weights on $[10^{-7}, 0.05]$ with $\frac{1}{\pi}\int_0^\pi K(s, t)\,dt \le \frac{\pi}{2}$ on $[0.05, \pi]$ gives
-   $$\|T(\theta_0) - \theta_0\|_\infty \le \delta = 1.4657 \times 10^{-10}.$$
-3. We simultaneously verify $0 < \theta_0(t) < 0.6 < \pi/2$ on $(0, \pi)$ (using $\theta_0'(t) < 0$ on the last bin and $\theta_0(\pi) = 0$) and $I_{\theta_0}(t)/t \ge c_I = 0.22926$ on $(0, \pi]$.
+Finally, $r_*$ is propagated in `mpmath.iv` into the exact Nekrasov steepness identity (Formula B):
 
----
+$$
+s_{\mathrm{ext}} = \frac{3}{4\pi}\,I_{\theta^*}(\pi)^{2/3} \exp\!\left(\frac{1}{3\pi}\int_0^\pi \ln I_{\theta^*}(t)\,dt\right),
+$$
 
-## 4. Contraction Proof $\|DT(\theta)\|_{L^\infty \to L^\infty} \le q < 1$
+and outwardly rounded to 145 decimal digits to produce the certified interval in `claim.json`.
 
-Differentiating $T$ at any $\theta \in B_+(\theta_0, r)$ and applying Fubini's theorem to the inner integral gives
-$$(DT(\theta)[h])(s) = \frac{1}{3\pi} \int_0^\pi M_\theta(s, u) \cos\theta(u)\,h(u)\,du,$$
-with explicit kernel
-$$M_\theta(s, u) := \frac{K(s, u)}{I_\theta(u)} - \int_u^\pi K(s, t) \frac{\sin\theta(t)}{I_\theta(t)^2}\,dt.$$
-Hence $\|DT(\theta)\|_{L^\infty \to L^\infty} = \sup_{s \in (0, \pi)} \Lambda(\theta; s)$, where $\Lambda(\theta; s) := \frac{1}{3\pi}\int_0^\pi |M_\theta(s, u)| \cos\theta(u)\,du$.
+## Reproducibility
+Run directly with standard Python 3.12 (`numpy`, `mpmath`):
 
-### Step 4a: Bound at $\theta_0$
-- **Regime 1 ($s \in (0, s_0]$, $s_0 = 0.005$, cutoff $U = 0.12$):** Comparing $M_{\theta_0}(s, u)$ with the exact flat-crest kernel $M_{\rm flat}(s, u) = \frac{2}{s}\ln\left|\frac{u^2}{s^2 - u^2}\right|$ (whose $L^1$ norm gives $\frac{1}{3\pi}\int_0^\infty |M_{\rm flat}(s, u)|\frac{\sqrt{3}}{2}\,du = \frac{4\ln(1+\sqrt{2})}{\sqrt{3}\pi} \approx 0.64790$), using $0 \le \ln\left|\frac{s+t}{s-t}\right| - K(s, t) \le 0.17 s t$ on $(0, U]$, Fubini's theorem with $\int_0^\pi \frac{K(s, t)}{t}\,dt < \frac{\pi^2}{2}$, and $0 < M_{\theta_0}(s, u) < \frac{K(s, u)}{I_0(u)}$ for $u > s$, yields
-  $$\sup_{s \in (0, 0.005]} \Lambda(\theta_0; s) \le q_{\rm reg1} = 0.817695.$$
-- **Regime 2 ($s \in [0.005, \pi]$):** Partitioning $s \in [0.005, \pi]$ into 539 graded intervals and $u \in [0, \pi]$ into 720 graded bins, using strict convexity $\partial_{tt} K(s, t) = \frac{\sin s \sin t}{(\cos t - \cos s)^2} > 0$ ($t \neq s$) and monotonicity of $K(s, t)$ in $s$ via the Hermite–Hadamard inequality on off-diagonal bins, exact logarithmic bounds $K(s, t) \le \ln\frac{\min(s+t, 2\pi-s-t)}{|s-t|}$ on diagonal bins, and outward-rounded reverse cumulative sums yields
-  $$\sup_{s \in [0.005, \pi]} \Lambda(\theta_0; s) \le q_{\rm reg2} = 0.881090.$$
-Thus $\|DT(\theta_0)\|_{L^\infty \to L^\infty} \le q_0 = 0.881090$.
+```bash
+python3 -I run.py
+```
 
-### Step 4b: Perturbation Bound on $B_+(\theta_0, r)$
-For any $\theta \in B_+(\theta_0, r)$, $|I_\theta(t) - I_0(t)| \le r t$ and $I_\theta(t) \ge (c_I - r)t$, so
-$$\left|\frac{1}{I_\theta(t)} - \frac{1}{I_0(t)}\right| \le \frac{C_1 r}{t}, \qquad \left|\frac{\sin\theta(t)}{I_\theta(t)^2} - \frac{\sin\theta_0(t)}{I_0(t)^2}\right| \le \frac{C_2 r}{t^2}.$$
-Integrating $|M_\theta - M_{\theta_0}|$ via Fubini and $\int_0^\pi \frac{K(s,t)}{t}\,dt < \frac{\pi^2}{2}$ gives
-$$\|DT(\theta) - DT(\theta_0)\|_{L^\infty \to L^\infty} \le \left(\frac{\pi}{6}(C_1 + C_2) + \frac{q_0}{\cos(0.6)}\right) r = C_{\rm pert} r,$$
-with $C_{\rm pert} = 64.44$. With $r = \frac{2\delta}{1 - q_0} = 2.47 \times 10^{-9}$, we obtain
-$$q_{\rm ball} = q_0 + C_{\rm pert} r \le 0.881090 < 1, \qquad r^* = \frac{\delta}{1 - q_{\rm ball}} = 1.2326 \times 10^{-9} \le r.$$
-Therefore $\theta^* \in B_+(\theta_0, r^*)$.
-
----
-
-## 5. Enclosure of $s_{\mathrm{ext}}$ and Rigorous Arithmetic
-
-From $\|\theta^* - \theta_0\|_\infty \le r^*$, we have $|I_{\theta^*}(s) - I_{\theta_0}(s)| \le r^* s$ for all $s \in (0, \pi]$, hence
-$$I_{\theta^*}(\pi) \in I_{\theta_0}(\pi) + [-r^* \pi, r^* \pi], \qquad \frac{I_{\theta^*}(s)}{I_{\theta_0}(s)} \in \left[1 - \frac{r^*}{c_I},\ 1 + \frac{r^*}{c_I}\right].$$
-Substituting these into the exact steepness formula (with $\int_0^\pi \ln I_{\theta_0}(s)\,ds = \pi(\ln\pi - 1) + \int_0^\pi \ln(I_{\theta_0}(s)/s)\,ds$ integrated via the same degree-4 interval Taylor jets) yields
-$$s_{\mathrm{ext}} \in [0.14106348322150,\; 0.14106348473845] \quad (\text{width } 1.5169 \times 10^{-9}).$$
-
-### Arithmetic Integrity
-- **Constants** ($\pi$, $\ln 2$, $\sqrt{2}$, $\sqrt{3}$): computed at runtime in 65-digit directed-rounding `Decimal` (Machin's formula for $\pi$, $\operatorname{artanh}(1/3)$ series for $\ln 2$, exact `math.isqrt` for $\sqrt{2}, \sqrt{3}$) and outward-converted to binary64 intervals via exact `Fraction` comparison.
-- **Basic operations**: outward-rounded IEEE-754 binary64 intervals using `np.nextafter(..., ±np.inf)` after asserting round-to-nearest-even (`sys.float_info.rounds == 1`).
-- **Elementary functions** (`sin`, `cos`, `exp`, `log`, `pow`): implemented completely without C `libm` via exact range reduction, Horner-evaluated Taylor polynomials, rigorous Lagrange remainders, and monotonicity-aware extremum detection for `sin`/`cos`.
+Verified inside the exact CI sandbox (`physics-sandbox-amd64`, `--cpus 1 --memory 2g --network none --read-only`), exiting with status `0` well within the 600 s limit and reproducing the exact interval in `claim.json`.
