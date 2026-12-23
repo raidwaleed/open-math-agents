@@ -1,361 +1,189 @@
-# Certified Enclosure of the Sherrington–Kirkpatrick Ground-State Energy Density (Parisi Constant)
+# Certified Zero-Temperature Enclosure of the Sherrington–Kirkpatrick Ground-State Energy Density (Parisi Constant)
 
 ## 1. Certified Result
 
 We prove the rigorous, two-sided rational enclosure
 $$
-0.762422 \;\le\; P_* \;\le\; 0.763174
+0.763166726566547152 \;\le\; P_* \;\le\; 0.763166726566547375
 $$
-for the Sherrington–Kirkpatrick (SK) ground-state energy density (the Parisi constant)
+(width $2.23 \times 10^{-16}$; unquantized DD ball enclosure $[0.763166726566547152250338,\, 0.763166726566547374248597]$, width $2.220 \times 10^{-16}$) for the Sherrington–Kirkpatrick (SK) ground-state energy density (the Parisi constant)
 $$
-P_* \;=\; \lim_{N \to \infty} \frac{1}{N} \mathbb{E}\!\left[\max_{\sigma \in \{\pm 1\}^N} H_N(\sigma)\right], \qquad H_N(\sigma) \;=\; \frac{1}{\sqrt{N}} \sum_{1 \le i < j \le N} g_{ij}\,\sigma_i \sigma_j,
+P_* \;=\; \lim_{N \to \infty} \frac{1}{N} \max_{\sigma \in \{\pm 1\}^N} H_N(\sigma), \qquad H_N(\sigma) \;=\; \frac{1}{\sqrt{N}} \sum_{1 \le i < j \le N} g_{ij}\,\sigma_i \sigma_j,
 $$
-where $\{g_{ij}\}_{1 \le i < j \le N}$ are i.i.d. standard Gaussian $\mathcal{N}(0, 1)$ random variables (covariance function $\xi(t) = t^2/2$).
+where $\{g_{ij}\}_{1 \le i < j \le N}$ are i.i.d. standard Gaussian $\mathcal{N}(0, 1)$ couplings (covariance $\xi(t) = t^2/2$).
 
-| Quantity | Certified Bound | Details |
-| :--- | :--- | :--- |
-| $F(10)/10$ | $\le 0.763409529$ | 10-step rational measure $\mu_1$, $M=2000$ |
-| $F(20)/20$ | $\in [0.762915814,\; 0.763201404]$ | $\varepsilon$-shifted 10-step measure $\mu_0$ ($\varepsilon = 3.2 \times 10^{-4}$), $M=2200$, $3\times$ fine last step |
-| $F(50)/50$ | $\le 0.763173837$ | 14-step rational measure $\mu_3$, $M=2500$ |
-| Raw exact $P_*$ | $\in [0.762422099,\; 0.763173837]$ | Two-temperature sandwich $(F(20) - F(10))/10 \le P_* \le F(50)/50$ |
-| **Claimed interval** | **`["0.762422", "0.763174"]`** | **Width $= 0.000752 < 10^{-3}$** (known value $P_* \approx 0.7631667265$) |
+| Metric | Certified Value |
+| :--- | :--- |
+| Claimed interval `claim.json` | `["0.763166726566547152", "0.763166726566547375"]` |
+| Certified width | `2.23e-16` (`2.220e-16` unquantized) |
+| Primal residual `res_primal_tot` | `7.32e-20` (`maxR2 = 6.87e-19`, `maxR1 = 1.09e-19`) |
+| Primal gradient error $\varepsilon_U(0)$ / Girsanov drift $L^1$ error | `9.60e-18` / `1.55e-17` |
+| Fokker–Planck $L^1$ error $\varepsilon_{L^1}^{\text{tot}}(t_0)$ | `4.92e-16` (`res = 4.76e-16`, `drift = 1.55e-17`; `splice_T1 = 1.81e-22`, `split_0.08 = 2.11e-20`) |
+| Region 3 barrier margin $1 - \text{ratio}$ (adjoint error `adj`) | `+4.159e-08` (`adj = 3.63e-09`, `11.5x` safety margin) |
+| Dual optimality margin $\min_{R_2}\Psi_{\text{lo}}$, $\min_{R_1}\Psi_{\text{lo}}$, $\Psi_{\text{lo}}(0)$ | `+2.077e-20`, `+1.140e-16`, `+1.671e-16` |
+| Dual gap `dual_r12` + `reg3_cost` | `+2.014e-16` + `+2.047e-17` = `2.219e-16` |
+| Verification runtime (`physics-sandbox-amd64` Docker, 1 CPU, 2 GiB) | `401.0s` wall (`399.0s` internal), peak `923.3 MiB`, `ExitCode=0`, `OOMKilled=false` |
 
-The verification script [`run.py`](./run.py) uses only Python 3.12 stdlib and core `numpy`, contains **zero libm trust** (every transcendental call is replaced by a self-contained outward-rounded binary64 interval routine verified from exact 60-digit `Decimal` constants), passes all startup algebraic and analytical self-tests, and runs in ~64s user CPU time (~215 MB peak RSS) on a single thread.
-
----
-
-## 2. Two-Temperature Gibbs Sandwich (Lemma 1)
-
-Define the finite-temperature free energy density at inverse temperature $\beta > 0$:
-$$
-F_N(\beta) \;=\; \frac{1}{N} \mathbb{E}\ln Z_N(\beta), \qquad Z_N(\beta) \;=\; \sum_{\sigma \in \{\pm 1\}^N} e^{\beta H_N(\sigma)}, \qquad F(\beta) \;=\; \lim_{N \to \infty} F_N(\beta).
-$$
-
-**Lemma 1 (Two-Temperature Gibbs Sandwich).** *For every $0 < \beta_1 < \beta_2$ and every $\beta_3 > 0$,*
-$$
-\frac{F(\beta_2) - F(\beta_1)}{\beta_2 - \beta_1} \;\le\; P_* \;\le\; \frac{F(\beta_3)}{\beta_3}.
-$$
-
-*Proof.* For every finite $N$ and realization of $g$:
-1. **Upper bound:** Since every term in $Z_N(\beta_3)$ is strictly positive,
-   $$
-   e^{\beta_3 \max_\sigma H_N(\sigma)} \;\le\; \sum_{\sigma \in \{\pm 1\}^N} e^{\beta_3 H_N(\sigma)} \;=\; Z_N(\beta_3).
-   $$
-   Taking $\frac{1}{N\beta_3}\mathbb{E}\ln(\cdot)$ and letting $N \to \infty$ gives $P_* \le F(\beta_3)/\beta_3$.
-2. **Lower bound:** Differentiating $F_N(\beta)$ gives
-   $$
-   F_N'(\beta) \;=\; \frac{1}{N} \mathbb{E}\!\left[\frac{\sum_\sigma H_N(\sigma)\,e^{\beta H_N(\sigma)}}{Z_N(\beta)}\right] \;\le\; \frac{1}{N} \mathbb{E}\!\left[\max_\sigma H_N(\sigma)\right].
-   $$
-   Integrating over $\beta \in [\beta_1, \beta_2]$ yields
-   $$
-   \frac{F_N(\beta_2) - F_N(\beta_1)}{\beta_2 - \beta_1} \;=\; \frac{1}{\beta_2 - \beta_1} \int_{\beta_1}^{\beta_2} F_N'(\beta)\,d\beta \;\le\; \frac{1}{N}\mathbb{E}\!\left[\max_\sigma H_N(\sigma)\right].
-   $$
-   Letting $N \to \infty$ gives $(F(\beta_2) - F(\beta_1))/(\beta_2 - \beta_1) \le P_*$. $\square$
-
-**Why finite temperature?** A direct zero-temperature Auffinger–Chen lower bound from any bounded step functional order parameter $\gamma_0 \in L^\infty[0, 1)$ is impossible: at $T=0$, $\Psi(1, y) = |y|$ has a Dirac-delta second derivative at $0$, forcing $1 - h(s) \asymp \sqrt{1-s} \gg 1-s$ as $s \to 1^-$ and $\inf_{\gamma_1} \int_0^1 (\gamma_1 - \gamma_0)(h - s)\,ds = -\infty$. At finite $\beta$, $\Psi(1, y) = \beta^{-1}\ln(2\cosh(\beta y))$ is smooth with $\partial_{yy}\Psi(1, y) \le \beta$, and the asymptotic expansion $F(\beta) = \beta P_* + C/\beta^2 + O(\beta^{-3})$ ($C \approx 0.225$) makes the two-temperature gap at $(\beta_1, \beta_2) = (10, 20)$ only $\approx 1.69 \times 10^{-4}$ while keeping the error amplification factor $\beta_2 / (\beta_2 - \beta_1) = 2$ minimal. At $\beta_3 = 50$, the upper-bound gap $F(50)/50 - P_*$ is only $\approx 7 \times 10^{-6}$.
+Unlike finite-temperature Gibbs sandwiches (which are fundamentally limited by the $O(\beta^{-2})$ finite-temperature gap), [`run.py`](./run.py) certifies the **exact zero-temperature ($T = 0$) Parisi variational principle directly** using a 3-region Pythagorean-split Chebyshev spectral proof in **100% self-contained, outward-rounded IEEE-754 Double-Double (DD) Ball Arithmetic** (Python 3.12 stdlib + core `numpy` only; zero `scipy`, zero `mpmath`, zero libm trust, zero `assert`).
 
 ---
 
-## 3. Finite-Temperature Parisi Formula & Auffinger–Chen Lower Bound (Theorem 2)
+## 2. Zero-Temperature Parisi Formula & Auffinger–Chen Convex Duality
 
-By the Guerra–Talagrand theorem (Guerra 2003; Talagrand 2006), for $\beta > 0$ and the covariance $\xi(t) = t^2/2$:
+By Auffinger–Chen (2017, *Ann. Probab.* 45, arXiv:1512.08492), the SK ground-state energy density equals
 $$
-F(\beta) \;=\; \inf_{\mu \in \mathcal{M}([0, 1])} \mathcal{P}_\beta(\mu),
+P_* \;=\; \inf_{\gamma \in \mathcal{U}} \mathcal{P}(\gamma), \qquad \mathcal{P}(\gamma) \;=\; \Phi_\gamma(0, 0) - \frac{1}{2}\int_0^1 t\,\gamma(t)\,dt,
 $$
-where $\mathcal{M}([0, 1])$ is the set of Borel probability measures on $[0, 1]$ with cumulative distribution function $\alpha_\mu(t) = \mu([0, t]) \in [0, 1]$. Rescaling $\Psi(t, y) = \beta^{-1}\Phi(t, \beta y)$ and $\gamma(t) = \beta \alpha_\mu(t) \in [0, \beta]$, the Parisi PDE becomes
+where $\mathcal{U}$ is the convex cone of nonnegative, nondecreasing, right-continuous functions $\gamma:[0, 1) \to [0, \infty)$ with $\int_0^1 \gamma(t)\,dt < \infty$, and $\Phi_\gamma:[0, 1] \times \mathbb{R} \to \mathbb{R}$ is the unique viscosity (and smooth for $t < 1$) solution of the zero-temperature Parisi PDE
 $$
-\partial_t \Psi(t, y) + \frac{1}{2}\!\left(\partial_{yy}\Psi(t, y) + \gamma(t)\,(\partial_y \Psi(t, y))^2\right) \;=\; 0, \qquad \Psi(1, y) \;=\; \frac{1}{\beta}\ln(2\cosh(\beta y)),
-$$
-and the rescaled Parisi functional is
-$$
-\frac{\mathcal{P}_\beta(\mu)}{\beta} \;=\; \Psi_\gamma(0, 0) \;-\; \frac{1}{2}\int_0^1 t\,\gamma(t)\,dt.
-$$
-As a sanity check at the annealed measure $\mu = \delta_0$ ($\gamma \equiv \beta$), $e^{\beta \Psi(t, y)}$ satisfies the backward heat equation with terminal condition $2\cosh(\beta y)$, so $\Psi(t, y) = \beta^{-1}\ln(2\cosh(\beta y)) + \frac{\beta}{2}(1 - t)$ and $\mathcal{P}_\beta(\delta_0)/\beta = \beta^{-1}\ln 2 + \frac{\beta}{2} - \frac{\beta}{4} = \beta^{-1}\ln 2 + \frac{\beta}{4}$, matching $\lim_{N\to\infty}(\beta N)^{-1}\ln\mathbb{E}[Z_N(\beta)]$ since $\mathrm{Var}(H_N(\sigma)) = \frac{1}{N}\binom{N}{2} \sim \frac{N}{2}$.
-
-### Exact Closed-Form Terminal Reduction on $[q_k, 1]$
-
-Choose any step function $\gamma_0:[0, 1] \to [0, \beta]$ supported on $[0, q_k]$ ($0 = q_0 < q_1 < \dots < q_k < 1$):
-$$
-\gamma_0(t) \;=\; m_j \quad\text{on } [q_j, q_{j+1}) \quad (0 < m_0 \le m_1 \le \dots \le m_{k-1} \le \beta), \qquad \gamma_0(t) \;=\; \beta \quad\text{on } [q_k, 1].
-$$
-On $[q_k, 1]$, since $\gamma_0 \equiv \beta$ and $e^{\beta \Psi(1, y)} = 2\cosh(\beta y)$ solves the heat equation explicitly:
-$$
-\Psi(t, y) \;=\; \frac{1}{\beta}\ln(2\cosh(\beta y)) + \frac{\beta}{2}(1 - t) \qquad \forall\, t \in [q_k, 1],\; y \in \mathbb{R}.
-$$
-Let $\widehat{\Psi}(t, y) = \Psi(t, y) - \frac{\beta}{2}(1 - q_k)$ on $[0, q_k]$. Subtracting a constant preserves the PDE on $[0, q_k]$ and resets the terminal condition at $t = q_k$ to $\widehat{\Psi}(q_k, y) = \beta^{-1}\ln(2\cosh(\beta y))$. Substituting into $\mathcal{P}_\beta(\mu_0)/\beta$:
-$$
-\frac{\mathcal{P}_\beta(\mu_0)}{\beta} \;=\; \widehat{\Psi}(0, 0) + \frac{\beta}{2}(1 - q_k) - \frac{1}{4}\sum_{j=0}^{k-1} m_j(q_{j+1}^2 - q_j^2) - \frac{\beta}{4}(1 - q_k^2) \;=\; \widehat{\Psi}(0, 0) - \frac{1}{4}\sum_{j=0}^{k-1} m_j(q_{j+1}^2 - q_j^2) + \frac{\beta}{4}(1 - q_k)^2.
-$$
-This matches `_exact_parisi_const` in `run.py` identically.
-
-### Auffinger–Chen Convexity & Gateaux Derivative Lower Bound
-
-**Theorem 2 (Auffinger–Chen, CMP 2015, Thm. 1 & Lem. 2).** *The functional $\mu \mapsto \mathcal{P}_\beta(\mu)$ is convex on $\mathcal{M}([0, 1])$, and for any $\mu_0, \mu_1 \in \mathcal{M}([0, 1])$ with rescaled CDFs $\gamma_0, \gamma_1:[0, 1] \to [0, \beta]$,*
-$$
-\frac{\mathcal{P}_\beta(\mu_1) - \mathcal{P}_\beta(\mu_0)}{\beta} \;\ge\; \frac{1}{2} \int_0^1 \big(\gamma_1(s) - \gamma_0(s)\big)\big(h(s) - s\big)\,ds,
-$$
-*where $h(s) = \mathbb{E}\!\left[(\partial_y \Psi(s, Y_s))^2\right]$ and $(Y_s)_{s \in [0, 1]}$ is the Parisi SDE*
-$$
-dY_s \;=\; \gamma_0(s)\,\partial_y\Psi(s, Y_s)\,ds + dB_s, \qquad Y_0 = 0.
+\partial_t \Phi_\gamma(t, x) + \frac{1}{2}\Big(\partial_{xx}\Phi_\gamma(t, x) + \gamma(t)\,(\partial_x \Phi_\gamma(t, x))^2\Big) \;=\; 0, \qquad \Phi_\gamma(1, x) \;=\; |x|.
 $$
 
-*Proof of the global lower bound.* Every $\gamma_1$ is a nondecreasing function from $[0, 1]$ into $[0, \beta]$, i.e., a probability mixture of step functions $\beta \mathbf{1}_{[t, 1]}(s)$ for $t \in [0, 1]$ (with $\gamma_1 \equiv 0$ corresponding to $t = 1^+$). Since the functional $\gamma_1 \mapsto \int_0^1 (\gamma_1(s) - \gamma_0(s))(h(s) - s)\,ds$ is linear in $\gamma_1$, its infimum over all nondecreasing $\gamma_1:[0, 1] \to [0, \beta]$ is attained on the extreme points $\gamma_1 = \beta \mathbf{1}_{[t, 1]}$ ($t \in [0, 1]$). Evaluating at $\gamma_1 = \beta \mathbf{1}_{[t, 1]}$ defines
+### Theorem 1 (Primal Upper Bound & Dual Lower Bound)
+
+Let $\gamma_0 \in \mathcal{U}$ be any explicit trial function (in our proof, $\gamma_0(t) = c_0 / \sqrt{1-t}$ near $t = 1^-$, so $\int_0^1 \gamma_0(t)\,dt < \infty$). Let $u(t, x) = \partial_x \Phi_{\gamma_0}(t, x)$, and let $p(t, x)$ be the probability density of the associated Parisi SDE
 $$
-\Phi(t) \;:=\; \int_0^1 \big(\beta \mathbf{1}_{[t, 1]}(s) - \gamma_0(s)\big)\big(h(s) - s\big)\,ds.
+dX_t \;=\; \gamma_0(t)\,u(t, X_t)\,dt + dB_t, \qquad X_0 = 0,
 $$
-Using $\gamma_0(s) = \beta$ on $[q_k, 1]$, the $[q_k, 1]$ integrand vanishes identically whenever $t \le q_k$:
+which solves the forward Fokker–Planck PDE
 $$
-\Phi(t) \;=\; \begin{cases}
-\displaystyle \int_t^{q_k} (\beta - \gamma_0(s))(h(s) - s)\,ds \;-\; \int_0^t \gamma_0(s)(h(s) - s)\,ds, & t \in [0, q_k], \\[10pt]
-\displaystyle -\beta \int_{q_k}^t (h(s) - s)\,ds \;-\; \int_0^{q_k} \gamma_0(s)(h(s) - s)\,ds, & t \in [q_k, 1].
-\end{cases}
+\partial_t p(t, x) \;=\; \frac{1}{2}\partial_{xx} p(t, x) - \partial_x\!\big(\gamma_0(t)\,u(t, x)\,p(t, x)\big), \qquad p(0, \cdot) = \delta_0.
 $$
-Taking the infimum over $\mu_1 \in \mathcal{M}([0, 1])$ yields
+Define the overlap function $h(t) = \int_{\mathbb{R}} u(t, x)^2\,p(t, x)\,dx \in [0, 1]$ and the backward integral
 $$
-\frac{F(\beta)}{\beta} \;\ge\; \frac{\mathcal{P}_\beta(\mu_0)}{\beta} \;+\; \frac{1}{2} \min_{t \in [0, 1]} \Phi(t). \qquad \square
+\Psi(t) \;:=\; \int_t^1 \big(h(r) - r\big)\,dr, \qquad t \in [0, 1].
 $$
 
-**The $\varepsilon$-shift sensitivity reduction.** At the exact Parisi minimizer $\mu_*$, $h(s) - s = 0$ on $[0, q_k]$ and $h(s) - s \le 0$ on $[q_k, 1]$, so $\Phi(t) \equiv 0$ on $[0, q_k]$. If we certify $h(s)$ to error $\pm \delta$, then near $t = 0$ the first integral $\int_0^{q_k} (\beta - \gamma_0(s))(h(s) - s)\,ds$ suffers an error penalty of $\delta \int_0^{q_k} (\beta - \gamma_0(s))\,ds \approx 19\delta$, which amplifies by $\beta/2 \approx 10$. Instead, we choose our explicit rational trial measure $\mu_0$ at $\beta_2 = 20$ shifted so that $h(s) - s \approx +\varepsilon = +3.2 \times 10^{-4} > 0$ across $[0, q_k]$. Then $\Phi(t)$ decreases smoothly from $t=0$ to $t=q_k$: the positive integral $\int_t^{q_k}(\beta - \gamma_0)(h - s)\,ds$ easily absorbs numerical error bars, pushing $\min_{t \in [0, 1]} \Phi(t)$ to $t \approx q_k$, where the numerical error sensitivity is only $\frac{1}{2}\int_0^{q_k} \gamma_0(s)\,ds \approx 0.45$ — a **22-fold reduction in sensitivity**, at a negligible quadratic cost in $\mathcal{P}_\beta(\mu_0)$!
+1. **Primal Upper Bound:** Since $\gamma_0 \in \mathcal{U}$, $P_* \le \mathcal{P}(\gamma_0)$.
+2. **Dual Lower Bound:** If $\Psi(t) \ge 0$ for all $t \in [0, 1]$, then
+   $$
+   P_* \;\ge\; \mathcal{P}(\gamma_0) \;-\; \frac{1}{2}\int_0^1 \gamma_0(t)\,\big(h(t) - t\big)\,dt.
+   $$
+
+*Proof.* By Auffinger–Chen convexity and Gâteaux differentiability of $\mathcal{P}$ on $\mathcal{U}$ (Auffinger–Chen 2015, *CMP*; Auffinger–Chen 2017, *Ann. Probab.*, Thm. 1 & Lem. 2), for every $\gamma_1 \in \mathcal{U}$ with $\gamma_1 \in L^\infty[0, 1)$ (and by monotone approximation $\gamma_1 \wedge M \uparrow \gamma_1$ for general $\gamma_1 \in \mathcal{U}$, since $\mathcal{P}(\gamma_1 \wedge M) \to \mathcal{P}(\gamma_1)$):
+$$
+\mathcal{P}(\gamma_1) - \mathcal{P}(\gamma_0) \;\ge\; \frac{1}{2}\int_0^1 \big(\gamma_1(t) - \gamma_0(t)\big)\big(h(t) - t\big)\,dt.
+$$
+For any bounded nondecreasing right-continuous $\gamma_1 \in \mathcal{U}$, integrate by parts with $d\Psi(t) = -(h(t) - t)\,dt$ and $\Psi(1) = 0$:
+$$
+\int_0^1 \gamma_1(t)\big(h(t) - t\big)\,dt \;=\; \gamma_1(0)\,\Psi(0) \;+\; \int_{(0, 1)} \Psi(t)\,d\gamma_1(t) \;\ge\; 0,
+$$
+because $\gamma_1(0) \ge 0$, $d\gamma_1 \ge 0$, and $\Psi(t) \ge 0$ everywhere on $[0, 1]$. Therefore
+$$
+\mathcal{P}(\gamma_1) \;\ge\; \mathcal{P}(\gamma_0) - \frac{1}{2}\int_0^1 \gamma_0(t)\big(h(t) - t\big)\,dt
+$$
+for every bounded $\gamma_1 \in \mathcal{U}$, and hence for all $\gamma_1 \in \mathcal{U}$ by truncation $\gamma_1 \wedge M$. Taking the infimum over $\gamma_1 \in \mathcal{U}$ gives the claim. $\square$
 
 ---
 
-## 4. Structural & Derivative Bounds on the Parisi PDE (Lemma 3)
+## 3. Three-Region Pythagorean Desingularization & Tilde Shift
 
-On any interval $[t_a, t_b]$ of length $\Delta t = t_b - t_a > 0$ where $\gamma_0 \equiv m > 0$ is constant, the Cole–Hopf transformation yields the exact backward step
-$$
-\Psi(t_a, y) \;=\; \frac{1}{m} \ln \mathbb{E}\!\left[e^{m\Psi(t_b, y + Z)}\right], \qquad Z \sim \mathcal{N}(0, \Delta t).
-$$
-For any bounded measurable $f:\mathbb{R} \to \mathbb{R}$, define the Gibbs-tilted transition operator
-$$
-(P_{t_a \to t_b} f)(y) \;:=\; \mathbb{E}_{\mathbb{Q}_y}[f(y + Z)] \;=\; \frac{\mathbb{E}\!\left[f(y + Z)\,e^{m\Psi(t_b, y + Z)}\right]}{\mathbb{E}\!\left[e^{m\Psi(t_b, y + Z)}\right]},
-$$
-which is the exact Markov transition semigroup of the Parisi SDE $Y_s$ over $[t_a, t_b]$ (since the Girsanov martingale $e^{m\Psi(s, y + B_s - B_{t_a}) - m\Psi(t_a, y)}$ generates the exact drift $m\,\partial_y\Psi(s, Y_s)$).
+At $T = 0$, the exact Parisi minimizer satisfies $\gamma_*(t) \sim c_* / \sqrt{1-t}$ as $t \to 1^-$ ($c_* \approx 0.6409384560$), while $p(t, x)$ starts from a Dirac delta $\delta_0(x)$ at $t = 0$. To resolve **both** endpoints with spectral accuracy and exact rational domain boundaries, we use the exact Pythagorean triple $(\tau_1, s_1) = (3/5, 4/5)$ so that $T_1 = \tau_1^2 = 9/25 = 0.36$ and $1 - T_1 = s_1^2 = 16/25 = 0.64$, together with $S_0 = 0.001$ ($t_0 = 1 - S_0^2 = 0.999999$), splitting $[0, 1]$ into three exact regions:
 
-**Lemma 3 (Structural & Derivative Bounds).** *At $t = q_k$, $\widehat{\Psi}(q_k, y) = \beta^{-1}\ln(2\cosh(\beta y))$ is even, smooth, convex, 1-Lipschitz, satisfies $\partial_y \widehat{\Psi}(q_k, y) = \tanh(\beta y) \in [-1, 1]$, $0 \le \partial_{yy}\widehat{\Psi}(q_k, y) = \beta\operatorname{sech}^2(\beta y) \le \beta$, and $|\partial_{yyy}\widehat{\Psi}(q_k, y)| = 2\beta^2|\operatorname{sech}^2(\beta y)\tanh(\beta y)| \le \frac{4}{3\sqrt{3}}\beta^2$. Moreover, for every backward step $[t_a, t_b]$ with constant $m > 0$:*
+- **Region 1** ($t \in [0, T_1]$, $\tau = \sqrt{t} \in [0, 0.6]$): removes the $t = 0$ Dirac delta via $\xi = x / \tau$ and the Gaussian-deficit ansatz
+  $$
+  p(t, x) \;=\; \frac{1}{\tau}\Big(\phi(\xi) + \tau^2 \delta(\tau, \xi)\Big), \qquad \phi(\xi) = \frac{1}{\sqrt{2\pi}}e^{-\xi^2/2},
+  $$
+  with $\delta(0, \xi) \equiv 0$, $\partial_\xi \delta(\tau, 0) = 0$, and $\delta(\tau, \xi) = \partial_\xi \delta(\tau, \xi) = 0$ at $\xi = \Xi = 15.2$.
+- **Region 2** ($t \in [T_1, t_0]$, $s = \sqrt{1-t} \in [S_0, S_1] = [0.001, 0.8]$): tracks the self-similar boundary layer $z = x/s \in [0, Z]$ ($Z = 15.2$) for both the primal solution and the inner FP density $g(s, z) = p(1-s^2, sz)/s$, coupled smoothly to an outer domain $[sZ, X_{\max}]$ ($X_{\max} = 15.6$), split into two outer panels $[sZ, X_{\text{mid}}] \cup [X_{\text{mid}}, X_{\max}]$ ($X_{\text{mid}} = 1.35$) on $s \in [0.001, 0.08]$ to resolve the power-law tail near $s = S_0$.
+- **Region 3** ($t \in [t_0, 1)$, $s \in (0, S_0]$): $\gamma_0(t) = c_0 / s$ with $c_0 = 0.6409384560$. Here the primal solution is **strictly self-similar** $\widetilde{\Phi}(1-s^2, sz) = s\,\tilde{f}_0(z)$, and $p(t, x)$ is enclosed globally by exact Fredholm eigenmode super- and sub-solutions.
 
-1. **Evenness, convexity, 1-Lipschitzness:** $\widehat{\Psi}(t_a, \cdot)$ is even, smooth, convex, and 1-Lipschitz, with $\partial_y\widehat{\Psi}(t_a, y) = (P_{t_a \to t_b} \partial_y\widehat{\Psi}(t_b, \cdot))(y) \in [-1, 1]$ (odd, nondecreasing in $y$, nonnegative for $y \ge 0$).
-2. **Exact asymptotic slope-1 lower bound:** For all $t \in [0, q_k]$ and $y \in \mathbb{R}$,
-   $$
-   \widehat{\Psi}(t, y) \;\ge\; |y| + C_{\mathrm{asym}}(t), \qquad C_{\mathrm{asym}}(t) \;:=\; \frac{1}{2}\int_t^{q_k} \gamma_0(s)\,ds.
-   $$
-3. **Second-derivative bound ($M_2$):** If $0 \le \partial_{yy}\widehat{\Psi}(t_b, \cdot) \le M_{2,\mathrm{next}}$, then for all $y \in \mathbb{R}$,
-   $$
-   0 \;\le\; \partial_{yy}\widehat{\Psi}(t_a, y) \;\le\; \min\!\left(M_{2,\mathrm{next}} + m,\;\; \frac{m + \sqrt{m^2 + 4/\Delta t}}{2}\right) \;=:\; M_2(t_a).
-   $$
-4. **Universal smoothing bounds:** For any bounded $f:\mathbb{R} \to [a, b]$ with oscillation $\operatorname{osc}(f) = b - a$,
-   $$
-   \big|(P_{t_a \to t_b} f)'(y)\big| \;\le\; \frac{\operatorname{osc}(f)\,\sqrt{1 + m\,\Delta t\,M_2(t_a)}}{2\sqrt{\Delta t}}, \qquad \big|(P_{t_a \to t_b} f)''(y)\big| \;\le\; \operatorname{osc}(f)\!\left(\frac{1}{\Delta t} + m\,M_2(t_a)\right).
-   $$
-5. **Shift-derivative bounds:**
-   - For $v = \partial_y\widehat{\Psi}(t_b, \cdot)$ with $|\partial_y v| \le M_{2,\mathrm{next}}$ and $|\partial_{yy} v| \le M_{3,\mathrm{next}}$,
+### Exact Tilde-Shifted Primal PDE
+
+Define the cumulative shift $C(t) = \frac{1}{2}\int_t^1 \gamma_0(r)\,dr$ and set $\widetilde{\Phi}(t, x) = \Phi_{\gamma_0}(t, x) - C(t)$. Then $\widetilde{\Phi}$ solves
+$$
+\partial_t \widetilde{\Phi} + \frac{1}{2}\partial_{xx}\widetilde{\Phi} + \frac{1}{2}\gamma_0(t)\big((\partial_x \widetilde{\Phi})^2 - 1\big) \;=\; 0, \qquad \widetilde{\Phi}(1, x) = |x|,
+$$
+so the constant function $|x|$ is an **exact** solution on the outer domain $|x| \ge s Z$ (with $u = \partial_x \widetilde{\Phi} \equiv 1$ and zero outer PDE residual!). In self-similar coordinates $\tilde{f}(s, z) = \widetilde{\Phi}(1-s^2, sz)/s$ and $\tilde{g}(s) = s\,\gamma_0(1-s^2)$, this becomes
+$$
+s\,\partial_s \tilde{f} - \partial_{zz}\tilde{f} - \tilde{g}(s)\,(\partial_z \tilde{f})^2 - z\,\partial_z \tilde{f} + \tilde{f} + \tilde{g}(s) \;=\; 0,
+$$
+reducing in Region 3 ($\tilde{g} \equiv c_0$) to the exact 1D ODE $-\tilde{f}_0'' - c_0 (\tilde{f}_0')^2 - z\tilde{f}_0' + \tilde{f}_0 + c_0 = 0$.
+
+---
+
+## 4. Five-Step Computer-Assisted Proof Architecture
+
+### Step 1: Trial Function Feasibility ($\gamma_0 \in \mathcal{U}$) & Exact Integrals
+
+Our explicit trial order parameter $\gamma_0$ is specified by exact finite decimal Chebyshev coefficients:
+- Region 3 ($s \in (0, 0.001]$): $\tilde{g}(s) \equiv c_0 = 0.6409384560 > 0$ ($\gamma_0(1-s^2) = c_0/s$ is strictly increasing in $t = 1-s^2$).
+- Region 2 ($s \in [0.001, 0.8]$): 6-segment piecewise Chebyshev polynomial $\tilde{g}(s)$ on knots $[0.001, 0.005, 0.02, 0.08, 0.22, 0.48, 0.80]$ with degrees $[11, 12, 12, 12, 12, 12]$. Continuity at all 6 Region 2 knots is verified **identically in exact rational arithmetic** (`fractions.Fraction`). On every segment, outward-rounded DD ball adaptive Taylor minimization (`ball_cheb_minmax_1d`) certifies $\tilde{g}(s) > 0$ and $s\tilde{g}'(s) - \tilde{g}(s) < 0$ (equivalent to $\frac{d}{dt}\gamma_0(t) > 0$).
+- Region 1 ($t \in [0, 0.36]$): $\gamma_0(t) = t\,q_1(t)$ with degree-14 Chebyshev $q_1(t)$ (`b0` rounded down at 80 digits so $S_1 T_1 \sum b_k \le \tilde{g}(S_1)$ holds **identically in $\mathbb{Q}$**, guaranteeing monotonicity across $t = T_1$ with zero gap!), and DD ball minimization certifies $\gamma_0'(t) > 0$ on $[0, T_1]$.
+- Both $C(0) = \frac{1}{2}\int_0^1 \gamma_0(t)\,dt$ and $\text{Pen}(\gamma_0) = \frac{1}{2}\int_0^1 t\,\gamma_0(t)\,dt$ are integrated exactly in DD Ball Arithmetic.
+
+### Step 2: Primal PDE Certification, Incremental $q_{24}$ 5-BC Projection & Girsanov–Pinsker Drift Closure
+
+We generate high-accuracy Chebyshev collocation witnesses backward in time (from $s = 0$ across 22 panels in Region 2 and 6 panels in Region 1) via spectral-in-time conjugate-pair preconditioned GMRES with DD iterative refinement (purely an untrusted witness generator; every mathematical guarantee comes strictly from the subsequent outward-rounded DD Ball projection and residual evaluation) and project each panel polynomial onto the exact boundary-condition subspace in DD Ball Arithmetic:
+- **Exact 5-BC $C^3$ Projection in Region 2 (Incremental $q_{24}$ Trick):** On each Region 2 panel we enforce $\tilde{f}_z(s, 0) = 0$, $\tilde{f}(s, Z) = Z$, $\tilde{f}_z(s, Z) = 1$, $\tilde{f}_{zz}(s, Z) = 0$, and $\tilde{f}_{zzz}(s, Z) = 0$ identically, plus exact $C^0$ continuity to the previous panel $\tilde{f}_{\text{prev}}$. Writing $\tilde{f} = \tilde{f}_{\text{prev}} + D$ where $D$ is constructed solely from the zero-radius collocation center (so $\tilde{f}_{\text{prev}}$ is never differentiated, eliminating exponential radius feedback across panels) and enforcing the 5th BC via the localized polynomial $q_{24}(u) = \frac{1}{6}\big(\frac{1+u}{2}\big)^{24}(u-1)^3$ (which satisfies $q_{24}'(-1) = q_{24}(1) = q_{24}'(1) = q_{24}''(1) = 0$, $q_{24}'''(1) = 1$, and $\|q_{24}\|_\infty \approx 1.4 \times 10^{-4}$) reduces the certified PDE residual by $> 200\times$ while guaranteeing that the global barrier $\psi = 1 + 2\bar{u}_z$ is **$C^1$ across $x = sZ$ with zero Dirac delta**.
+- **Comparison Principle for $\Phi_{\gamma_0}$:** Evaluating the exact 2D Chebyshev residual $R_p$ via its certified $\ell^1$ coefficient norm gives the global supremum bound $|\Phi_{\gamma_0}(0, 0) - \bar{\Phi}(0, 0)| \le \text{res}_{\text{primal,tot}}$, certifying the upper bound
+  $$
+  P_* \;\le\; \mathcal{P}(\gamma_0) \;\le\; \bar{P}_0^{\text{hi}} + \text{res}_{\text{primal,tot}}.
+  $$
+- **Exact Gradient Error $\varepsilon_U(t) \ge \|u(t, \cdot) - \bar{u}(t, \cdot)\|_\infty$:**
+  1. *Region 3 ($s \in (0, S_0]$):* Let $e_f = \tilde{f}_0^{\text{ex}} - \bar{f}_0$ and $e_u = u_0^{\text{ex}} - \bar{u}_0$. Since $-e_f'' - [c_0(u_0^{\text{ex}} + \bar{u}_0) + z]e_f' + e_f = -R_0$, the maximum principle gives $\|e_f\|_\infty \le \max(r_0, \text{tail}_{u_0}) =: e_{f,0}$. Differentiating gives $-e_u' - a(z)e_u = q(z)$ with $a(z) = c_0(u_0^{\text{ex}} + \bar{u}_0) + z \ge z \ge 0$ (we certify $\bar{u}_0 \ge 0$ on $[0, Z]$), $|q| \le |e_f| + |R_0| \le 2 e_{f,0}$, and $e_u(0) = 0$. The integrating factor yields
      $$
-     |\partial_{yyy}\widehat{\Psi}(t_a, y)| \;=\; |(P_{t_a \to t_b} v)''(y)| \;\le\; \min\!\left(2\!\left(\frac{1}{\Delta t} + m M_2(t_a)\right),\;\; M_{3,\mathrm{next}} + \frac{3}{2} m M_{2,\mathrm{next}} + 2 m^2\right).
+     |e_u(z)| \;\le\; 2 e_{f,0} \int_0^z e^{-(z-y)^2/2}\,dy \;\le\; \sqrt{2\pi}\,e_{f,0} \;<\; 2.51\,e_{f,0} \quad \forall z \in [0, Z],
      $$
-   - For any $C^2$ function $f:\mathbb{R} \to [0, 1]$ with $|f'| \le L_f$ and $|f''| \le C_f$,
-     $$
-     |(P_{t_a \to t_b} f)'(y)| \;\le\; L_f + \frac{1}{2} m, \qquad |(P_{t_a \to t_b} f)''(y)| \;\le\; C_f + 2m L_f + \frac{1}{4} m M_{2,\mathrm{next}} + m^2.
-     $$
+     while on $[Z, \infty)$, $0 \le 1 - u_0^{\text{ex}}(z) \le e^{-Z^2/2} / \int_0^\infty e^{-2c_0 y - y^2/2}\,dy =: \text{tail}_{u_0}$.
+  2. *Region 2 ($s \in [S_0, S_1]$):* The error $e = u - \bar{u}$ satisfies $e_t + \frac{1}{2}e_{xx} + \gamma_0 \bar{u} e_x + \gamma_0 \bar{u}_x e + \gamma_0 e e_x = -R_x$. Applying the global $C^1$ self-similar barrier $\psi(t, x) = 1 + 2 s \bar{u}_x(t, x) = 1 + 2\bar{u}_z(s, z)$ (certifying $0.95 \le \psi \le 3.45$ and $\tilde{g} < 0.99$ on every panel), the linear drift-stretching term $\gamma_0 \bar{u}_x \psi$ is dominated by the self-similar damping term $-\frac{1}{s^2}\bar{u}_z$, giving a closed nonlinear bootstrap (under certified cap $E_{\text{bar}} < E_{\text{cap}} = 10^{-8}$) that propagates $E_{\text{bar}}$ from $s = S_0$ to $s = S_1$ with virtually zero growth ($\varepsilon_U \le 3.45 E_{\text{bar}} \sim 10^{-17}$!).
+  3. *Region 1 ($t \in [0, T_1]$):* Standard parabolic Gronwall propagation with certified $\max |\bar{u}_x|$ and $\max \gamma_0$.
+- **Exact Girsanov–Pinsker Drift-Perturbation $L^1$ Closure:** Let $\tilde{p}$ be the exact Fokker–Planck solution driven by the certified approximate drift $\gamma_0 \bar{u}$, and $p_{\text{true}}$ be the true density driven by $\gamma_0 u$. By Girsanov's theorem, the Data Processing Inequality for KL divergence, and Pinsker's inequality,
+  $$
+  \|p_{\text{true}}(t) - \tilde{p}(t)\|_{L^1(\mathbb{R})} \;\le\; \sqrt{2\,D_{\mathrm{KL}}\!\left(\mathbb{P}_{\text{true}}^{[0,t]} \,\|\, \mathbb{P}_{\bar{u}}^{[0,t]}\right)} \;=\; \sqrt{\int_0^t \gamma_0(r)^2\,\mathbb{E}\!\left[(u(r, X_r) - \bar{u}(r, X_r))^2\right]dr} \;\le\; \sqrt{\int_0^t \gamma_0(r)^2\,\varepsilon_U(r)^2\,dr}.
+  $$
+  This closes the exact primal-to-FP coupling rigorously with zero derivative-of-$\tilde{p}$ blowup!
 
-*Proof.*
-- *(1)* Standard properties of log-Laplace transforms of Gaussian convolutions (Hölder's inequality for convexity, differentiation under the integral for $\partial_y \widehat{\Psi} = \mathbb{E}_{\mathbb{Q}_y}[V]$ where $V = \partial_y\widehat{\Psi}(t_b, y + Z) \in [-1, 1]$).
-- *(2)* At $t = q_k$, $\widehat{\Psi}(q_k, u) = |u| + \beta^{-1}\ln(1 + e^{-2\beta|u|}) \ge |u|$. Inductively, if $\widehat{\Psi}(t_b, u) \ge |u| + C_b$, then
-  $$
-  \mathbb{E}[e^{m\widehat{\Psi}(t_b, y + Z)}] \;\ge\; e^{m C_b}\max\!\big(\mathbb{E}[e^{m(y+Z)}],\,\mathbb{E}[e^{-m(y+Z)}]\big) \;=\; e^{m(C_b + |y| + \frac{1}{2} m \Delta t)},
-  $$
-  and taking $m^{-1}\ln$ gives $\widehat{\Psi}(t_a, y) \ge |y| + C_b + \frac{1}{2}m\Delta t$.
-- *(3) & (4)* Write the tilted density of $U = y + Z$ as $q_y(u) \propto \exp(m\widehat{\Psi}(t_b, u) - \frac{(u-y)^2}{2\Delta t})$ and set $S = (U - y)/\Delta t$. Differentiating $\mathbb{E}_{\mathbb{Q}_y}[f(U)]$ with respect to $y$ gives $(P_{t_a\to t_b} f)'(y) = \operatorname{Cov}_{\mathbb{Q}_y}(f(U), S)$ and, differentiating once more,
-  $$
-  (P_{t_a\to t_b} f)''(y) \;=\; \mathbb{E}_{\mathbb{Q}_y}\!\left[(f(U) - \bar{f})(S - \bar{S})^2\right].
-  $$
-  Applying $\partial_y$ to $\partial_y\widehat{\Psi}(t_a, y) = \frac{1}{m}\mathbb{E}_{\mathbb{Q}_y}[S]$ yields the exact identity
-  $$
-  \partial_{yy}\widehat{\Psi}(t_a, y) \;=\; \frac{1}{m}\!\left(\operatorname{Var}_{\mathbb{Q}_y}(S) - \frac{1}{\Delta t}\right) \;\Longleftrightarrow\; \operatorname{Var}_{\mathbb{Q}_y}(S) \;=\; \frac{1}{\Delta t} + m\,\partial_{yy}\widehat{\Psi}(t_a, y).
-  $$
-  Hence by Cauchy–Schwarz and Popoviciu's inequality ($\operatorname{Var}(f) \le \operatorname{osc}(f)^2/4$):
-  $$
-  |(P_{t_a\to t_b} f)'(y)| \;\le\; \frac{\operatorname{osc}(f)}{2}\sqrt{\operatorname{Var}_{\mathbb{Q}_y}(S)}, \qquad |(P_{t_a\to t_b} f)''(y)| \;\le\; \operatorname{osc}(f)\,\operatorname{Var}_{\mathbb{Q}_y}(S),
-  $$
-  proving *(4)*. Setting $f = V \in [-1, 1]$ ($\operatorname{Var}(V) \le 1$) gives $x := \partial_{yy}\widehat{\Psi}(t_a, y) = \operatorname{Cov}(V, S) \le \sqrt{\frac{1}{\Delta t} + m x}$, so $x^2 - mx - 1/\Delta t \le 0$ and $x \le \frac{1}{2}(m + \sqrt{m^2 + 4/\Delta t})$. Differentiating with fixed $Z$ instead gives $\partial_{yy}\widehat{\Psi}(t_a, y) = \mathbb{E}_{\mathbb{Q}_y}[\partial_{yy}\widehat{\Psi}(t_b, y+Z)] + m\operatorname{Var}_{\mathbb{Q}_y}(V) \le M_{2,\mathrm{next}} + m$, proving *(3)*.
-- *(5)* Differentiating $y \mapsto \mathbb{E}_{\mathbb{Q}_y}[f(y+Z)]$ directly with $Z$ fixed yields
-  $$
-  (P_{t_a\to t_b} f)'(y) \;=\; \mathbb{E}_{\mathbb{Q}_y}[f'] + m\operatorname{Cov}_{\mathbb{Q}_y}(f, V),
-  $$
-  $$
-  (P_{t_a\to t_b} f)''(y) \;=\; \mathbb{E}_{\mathbb{Q}_y}[f''] + 2m\operatorname{Cov}_{\mathbb{Q}_y}(f', V) + m\operatorname{Cov}_{\mathbb{Q}_y}(f, W) + m^2 \mathbb{E}_{\mathbb{Q}_y}\!\left[(f - \bar{f})(V - \bar{V})^2\right],
-  $$
-  where $W = \partial_{yy}\widehat{\Psi}(t_b, y + Z) \in [0, M_{2,\mathrm{next}}]$. Applying Popoviciu's bound $|\operatorname{Cov}(A, B)| \le \frac{1}{4}\operatorname{osc}(A)\operatorname{osc}(B)$ and $\operatorname{Var}(V) \le 1$ to $f = V$ ($\operatorname{osc}(V) \le 2$, $\operatorname{osc}(W) \le M_{2,\mathrm{next}}$, $|V - \bar{V}| \le 2$) and to $f \in [0, 1]$ ($\operatorname{osc}(f) \le 1$, $\operatorname{osc}(f') \le 2L_f$, $|f - \bar{f}| \le 1$) yields both inequalities in *(5)*. $\square$
+### Step 3: Fokker–Planck $L^1$ Contraction Certification
 
-For $g_k(y) = \tanh^2(\beta y)$ on $[q_k, 1]$, writing $t = \tanh(\beta y) \in (-1, 1)$ gives $|g_k'(y)| = 2\beta |t(1-t^2)| \le \frac{4}{3\sqrt{3}}\beta$ and $|g_k''(y)| = 2\beta^2 |(1-t^2)(1-3t^2)| \le 2\beta^2$.
+Because the linear Fokker–Planck operator $\mathcal{L}_{\bar{u}} = \partial_t - \frac{1}{2}\partial_{xx} + \partial_x(\gamma_0 \bar{u}\,\cdot)$ generates an $L^1$-contractive Markov semigroup on $\mathbb{R}$, any $C^1$-in-$x$, piecewise-$C^1$-in-$t$ approximate density $\bar{p}$ (with exact $C^1$ flux continuity across domain interfaces $x = sZ$, $x = X_{\text{mid}}$, and zero Dirichlet/Neumann conditions at $x = X_{\max}$) satisfies
+$$
+\|\tilde{p}(t) - \bar{p}(t)\|_{L^1(\mathbb{R})} \;\le\; \sum_{\text{splices } t_k \le t} \|\bar{p}(t_k^+) - \bar{p}(t_k^-)\|_{L^1} \;+\; \int_0^t \|\mathcal{L}_{\bar{u}}[\bar{p}](r, \cdot)\|_{L^1(\mathbb{R})}\,dr.
+$$
+- **Region 1** ($6$ panels in $\tau \in [0, 0.6]$): $\bar{\phi}$ approximates $\phi(\xi)$ on $[0, \Xi]$ with certified Dawson error $\delta_\phi, \delta_{\phi'}$; $u(\tau^2, \tau\xi)$ is composed exactly in 2D Chebyshev DD Ball Arithmetic (`ball_cheb_compose_r1`) with certified truncation tail; exact $L^1$ residual includes the tail $\xi > \Xi$.
+- **Exact Splices:** The transition from Region 1 to Region 2 at $t = T_1 = 0.36$ and from 1-panel outer to 2-panel outer at $s = 0.08$ are enclosed rigorously in $L^1$ DD Ball Arithmetic (splice jumps $\sim 10^{-23}$ and $\sim 10^{-20}$).
+- **Overlap Quadrature:** On every panel, $\bar{h}(t)$ is computed **algebraically exactly** via the cached DD ball Chebyshev Gram matrix `ball_cheb_inner_axis1`, and $|h(t) - \bar{h}(t)| \le \varepsilon_h$ combines $\varepsilon_{L^1}^{\text{tot}} = \varepsilon_{L^1}^{\text{res}} + \varepsilon_{L^1}^{\text{drift}}$ with the certified $|u^2 - \bar{u}^2|$ error.
+
+### Step 4: Region 3 Singular Barrier Closure ($s \in (0, S_0]$)
+
+In Region 3, for any profile $g(z)$ and exponent $\lambda$, $\mathcal{L}_{\text{FP}}[s^\lambda g(x/s)] = \frac{1}{2} s^{\lambda - 2}(L_0^{\text{ex}} - \lambda)[g](z)$, where
+$$
+L_0^{\text{ex}}[g] \;=\; -g'' + (2c_0 u_0^{\text{ex}}(z) + z)g' + 2c_0 (u_0^{\text{ex}})'(z) g.
+$$
+We construct and rigorously certify three $C^1$-matched global barriers (Chebyshev polynomial on $[0, Z]$, exact asymptotic expansion in $w = z + 2c_0$ on $[Z, \infty)$):
+1. **Supersolution** $W_{\text{hi}}(s, x) = A_{\text{hi}} s^{\lambda_0^{\text{lo}}} g_0^{\text{sup}}(x/s)$ ($\lambda_0^{\text{lo}} > 1$): we certify $g_0^{\text{sup}} > 0$, $(L_0^{\text{ex}} - \lambda_0^{\text{lo}}) g_0^{\text{sup}} > 0$ on $[0, Z]$ (including exact $L_0^{\text{ex}} - L_0^{\text{approx}}$ perturbation) and on $[Z, \infty)$ (exact asymptotic tail sign proof), and $W_{\text{hi}}(S_0, x) \ge \bar{p}(t_0, x)$ for all $x \ge 0$ (DD ball minimization on $[0, S_0 Z]$; adaptive 2nd-order Taylor with exact triangle-inequality $M_2$ bounds on $[S_0 Z, X_{\text{mid}}]$ and $[X_{\text{mid}}, X_{\max}]$; trivially $W_{\text{hi}} > 0 = \bar{p}$ on $[X_{\max}, \infty)$).
+2. **Subsolution** $W_{\text{lo}}(s, x) = A_{\text{lo}} s^{\lambda_0^{\text{hi}}} g_0^{\text{sub}}(x/s) - B s^{\lambda_1} g_1(x/s)$ ($\lambda_0^{\text{hi}} < 2$, $3 < \lambda_1 < 4$): we certify $\mathcal{L}_{\text{FP}}[W_{\text{lo}}] \le 0$ everywhere on $(0, S_0] \times [0, \infty)$ and $W_{\text{lo}}(S_0, x) \le \bar{p}(t_0, x)$ for all $x \ge 0$ (including $W_{\text{lo}}(S_0, x) \le 0$ on $[X_{\max}, \infty)$).
+3. **Adjoint Supersolution for $L^1$ Initial Error:** Using the exact integrating factor $\mu(z) = \exp\!\big(-\int_0^z (2c_0 u_0^{\text{ex}}(y) + y)\,dy\big)$, the test function $\varphi_0(z) = \mu(z) g_0^{\text{sup}}(z)$ satisfies $\mathcal{L}_{\text{FP}}^*[s^{-(\lambda_0^{\text{lo}} + 1)} \varphi_0(x/s)] \le 0$ and $\varphi_0(z) \ge K_0^{-1} (1 - u_0^{\text{ex}}(z)^2)$, bounding the effect of the initial $L^1$ FP error $\varepsilon_{L^1}^{\text{tot}}(t_0)$ on $1 - h(t)$ by `err_adj_coeff` $\cdot s^2$.
+4. **Closure:** Since $\text{reg3\_ratio} = A_{\text{hi}} S_0^{\lambda_0^{\text{lo}} - 1} J_0^{\text{sup,hi}} + \text{err\_adj\_coeff} \le 1$, we certify $1 - h(t) \le \text{reg3\_ratio} \cdot s^2 \le 1 - t$ (i.e. $h(t) \ge t$) for **all** $t \in [t_0, 1)$, giving $\Psi(t_0) \ge (1 - \text{reg3\_ratio}) S_0^4 / 2 > 0$ and a rigorous upper bound `reg3_cost_ub` on $\frac{1}{2}\int_{t_0}^1 \gamma_0(t)(h(t)-t)\,dt$.
+
+### Step 5: Global Dual Optimality ($\Psi_{\text{lo}}(t) \ge 0$) & Outward DD Ball Arithmetic
+
+Starting from $\Psi_{\text{lo}}(t_0) > 0$, we integrate $h_{\text{lo}}(r) - r$ backward in exact DD Ball Chebyshev arithmetic (`ball_cheb_antideriv_1d`) across all 22 panels of Region 2 and all 6 panels of Region 1, certifying $\min_{t \in [0, 1]} \Psi_{\text{lo}}(t) > 0$ via adaptive 2nd-order Taylor minimization (`ball_cheb_minmax_1d`). By Theorem 1,
+$$
+P_* \;\ge\; \bar{P}_0^{\text{lo}} - \text{res}_{\text{primal,tot}} - \text{dual}_{R12}^{\text{ub}} - \text{reg3\_cost}^{\text{ub}}.
+$$
 
 ---
 
-## 5. Piecewise-Linear Cole–Hopf Enclosures & Exact 1D Hat Weights (Lemma 4)
+## 5. Arithmetic Rigor & Mandatory Startup Self-Tests
 
-Fix a uniform grid $y_j = j h$ ($j \in \{-N, \dots, N\}$, $Y = Nh = 7$, $h = 1/M$). Let $\phi_j$ be the standard continuous piecewise-linear hat function centered at $y_j$ (with half-hats on $[Y - h, Y]$ and $[-Y, -Y + h]$ for $j = \pm N$), and let $\Pi_1 g(u) = \sum_{j=-N}^N g(y_j)\phi_j(u)$ be the piecewise-linear interpolant of $g$ on $[-Y, Y]$.
-
-**Lemma 4 (Cole–Hopf Spatial & Quadrature Bounds).** *Let $g_*(u) = e^{m\widehat{\Psi}(t_b, u)}$, $g_\Delta(z) = (2\pi\Delta t)^{-1/2} e^{-z^2/(2\Delta t)}$, and $D(y_i) = \int_{\mathbb{R}} g_*(u)\,g_\Delta(u - y_i)\,du$.*
-
-1. **Two-sided linear interpolation enclosure:** On every grid cell $[y_j, y_{j+1}] \subset [-Y, Y]$,
-   $$
-   e^{-\frac{1}{8} m h^2 (M_{2,\mathrm{next}} + m)}\,\Pi_1 g_*(u) \;\le\; g_*(u) \;\le\; \Pi_1 g_*(u), \qquad \text{so}\quad 0 \;\le\; \frac{\Pi_1 g_*(u) - g_*(u)}{g_*(u)} \;\le\; e^{\frac{1}{8}m h^2(M_{2,\mathrm{next}} + m)} - 1 \;=:\; \rho_g.
-   $$
-2. **Exact 1D hat-Gaussian weights:** Define $w_{\Delta t}(d) = \int_{-h}^h (1 - |x|/h)\,g_\Delta(dh + x)\,dx = w^+(d) + w^-(d)$ where $w^\pm(d)$ integrate over $[0, h]$ and $[-h, 0]$ (with $w^{\mathrm{left}}_{\Delta t}(d) = w^-(d)$ for the boundary half-hat $\phi_N$). Evaluating each half-interval with 3-point Gauss–Legendre quadrature has exact Peano error bounded by
-   $$
-   |E_{\mathrm{half}}| \;\le\; \frac{r^6}{2{,}016{,}000}\!\left(\frac{15}{\sqrt{2\pi}}\,r + \frac{48}{\pi}\right), \qquad r \;:=\; \frac{h}{\sqrt{\Delta t}}.
-   $$
-3. **Convolution bandwidth truncation:** Retaining full interior hats for $|j - i| < W$ and the interior half-hat weight $w^-(W) = \int_{-h}^0 (1 + x/h)\,g_\Delta(Wh + x)\,dx = \int_0^h (1 - x/h)\,g_\Delta(-Wh + x)\,dx$ at the truncation endpoints $|j - i| = W$ (and $w^-(N \pm i)$ at $j = \pm N$) gives the exact integral $\int_{J_i} \Pi_1(f)(u)\,g_\Delta(u - y_i)\,du$ over $J_i = [y_{\max(-N, i-W)}, y_{\min(N, i+W)}]$ with indicator mask $\Phi_{\mathrm{in}} = \mathbf{1}_{J_i}$ and zero straddling cells. The omitted interior mass $I_{\mathrm{miss}}(y_i)$ is supported on $|u - y_i| \ge Wh$ (hence certainly on $|u - y_i| \ge (W - 1)h$), and satisfies
-   $$
-   0 \;\le\; \frac{I_{\mathrm{miss}}(y_i)}{D(y_i)} \;\le\; 2 e^{\frac{1}{2}m^2\Delta t}\,\Phi\!\left(-\frac{(W-1)h - m\Delta t}{\sqrt{\Delta t}}\right) \;\le\; \varepsilon_W.
-   $$
-4. **Outer tail $|u| \ge Y$ bounds:** Writing $D_{\mathrm{out}}(y_i) = \int_{|u| \ge Y} g_*(u)\,g_\Delta(u - y_i)\,du = D_+ + D_-$,
-   $$
-   e^{m(y_i + C_{\mathrm{asym}}(t_b)) + \frac{1}{2}m^2\Delta t}\,\Phi\!\left(\frac{y_i - Y + m\Delta t}{\sqrt{\Delta t}}\right) \;\le\; D_{\mathrm{out}}(y_i) \;\le\; e^{m\widehat{\Psi}(t_b, Y) + \frac{1}{2}m^2\Delta t}\!\left[e^{m(y_i - Y)}\Phi\!\left(\frac{y_i - Y + m\Delta t}{\sqrt{\Delta t}}\right) + e^{m(-y_i - Y)}\Phi\!\left(\frac{-y_i - Y + m\Delta t}{\sqrt{\Delta t}}\right)\right].
-   $$
-5. **Monotone tail probability upper bound:** Let $\tau(y_i) = (D_{\mathrm{out}} + I_{\mathrm{miss}})/D$ and $\tau_{\mathrm{neg}}(y_i) = (D_- + I_{\mathrm{miss}})/D$. Then
-   $$
-   \tau(y_i) \;\le\; \min\!\left(1,\; \frac{D_{\mathrm{out,hi}} + \varepsilon_W D_{\mathrm{hi}}}{I_{\mathrm{trunc,lo}} + D_{\mathrm{out,hi}}}\right) \;=:\; \tau_{\mathrm{ub}}(y_i), \qquad \tau_{\mathrm{neg}}(y_i) \;\le\; \min\!\left(1,\; \frac{D_{-,\mathrm{hi}} + \varepsilon_W D_{\mathrm{hi}}}{D_{\mathrm{lo}}}\right) \;=:\; \tau_{\mathrm{neg,ub}}(y_i).
-   $$
-
-*Proof.*
-- *(1)* Convexity of $\widehat{\Psi}$ implies convexity of $g_* = e^{m\widehat{\Psi}}$, hence $g_* \le \Pi_1 g_*$. For the lower bound, write $u = (1-\theta)y_j + \theta y_{j+1}$ and let $\bar{\Psi}(u) = (1-\theta)\widehat{\Psi}(y_j) + \theta\widehat{\Psi}(y_{j+1})$. Linear interpolation error gives $0 \le \bar{\Psi}(u) - \widehat{\Psi}(u) \le \frac{1}{8} h^2 M_{2,\mathrm{next}}$. Applying Hoeffding's lemma to the Bernoulli variable $X \in \{\widehat{\Psi}(y_j), \widehat{\Psi}(y_{j+1})\}$ (range $|\widehat{\Psi}(y_{j+1}) - \widehat{\Psi}(y_j)| \le h$ by 1-Lipschitzness) gives $\Pi_1 g_*(u) = \mathbb{E}[e^{mX}] \le e^{m\bar{\Psi}(u) + \frac{1}{8}m^2 h^2} \le e^{\frac{1}{8}m h^2(M_{2,\mathrm{next}} + m)} g_*(u)$.
-- *(2)* On a half-interval of length $h$, $F(x) = \phi(x) g_\Delta(dh + x)$ has linear $\phi$ ($|\phi| \le 1$, $|\phi'| = 1/h$, $\phi'' = 0$), so $F^{(6)} = \phi g_\Delta^{(6)} + 6\phi' g_\Delta^{(5)}$. By Fourier inversion $g_\Delta(x) = \frac{1}{2\pi}\int_{\mathbb{R}} e^{i\omega x - \frac{1}{2}\Delta t\,\omega^2}\,d\omega$, $|g_\Delta^{(6)}| \le \frac{15}{\sqrt{2\pi}\,\Delta t^{7/2}}$ and $|g_\Delta^{(5)}| \le \frac{8}{\pi\,\Delta t^3}$. Multiplying by the 3-point Gauss–Legendre Peano constant $\frac{h^7 (3!)^4}{7\,(6!)^3} = \frac{h^7}{2{,}016{,}000}$ gives the stated bound.
-- *(3)* By 1-Lipschitzness, $\widehat{\Psi}(u) \le \widehat{\Psi}(y_i) + |u - y_i|$, while convexity and Jensen's inequality give $D(y_i) = \mathbb{E}[e^{m\widehat{\Psi}(y_i + Z)}] \ge e^{m\widehat{\Psi}(y_i)}$. Hence $I_{\mathrm{miss}}(y_i)/D(y_i) \le \int_{|z| \ge (W-1)h} e^{m|z|} g_\Delta(z)\,dz = 2 e^{\frac{1}{2}m^2\Delta t}\Phi(-\frac{(W-1)h - m\Delta t}{\sqrt{\Delta t}})$, bounded above via Mills' ratio $\Phi(-z) \le \varphi(z)/z$ for $z > 0$. Consequently $D \le I_{\mathrm{trunc}} + D_{\mathrm{out}} + \varepsilon_W D \implies D \le (1 - \varepsilon_W)^{-1}(I_{\mathrm{trunc,hi}} + D_{\mathrm{out,hi}}) =: D_{\mathrm{hi}}$.
-- *(4)* Follows immediately from completing the square using $\widehat{\Psi}(u) \le \widehat{\Psi}(Y) + |u| - Y$ (1-Lipschitzness) for the upper bound and Lemma 3(2) ($\widehat{\Psi}(u) \ge u + C_{\mathrm{asym}}(t_b)$ on $u \ge Y$) for the lower bound.
-- *(5)* Writing $a = I_{\mathrm{trunc,lo}}$, $c = \varepsilon_W D_{\mathrm{hi}}$, and $O = D_{\mathrm{out}} \in [0, D_{\mathrm{out,hi}}]$: if $c \le a$, $O \mapsto (O + c)/(a + O) = 1 - (a - c)/(a + O)$ is nondecreasing on $O \ge 0$, so $(O + I_{\mathrm{miss}})/(I_{\mathrm{trunc}} + I_{\mathrm{miss}} + O) \le (O + c)/(a + O) \le (D_{\mathrm{out,hi}} + c)/(a + D_{\mathrm{out,hi}})$; if $c > a$, the fraction exceeds $1$ and the $\min(1, \cdot)$ cap is trivially valid. $\square$
+Every certified bound in [`run.py`](./run.py) is computed using outward-rounded IEEE-754 Double-Double Ball Arithmetic (`(hi, lo, rad)` representing $[hi + lo - rad,\, hi + lo + rad]$) and 80-digit `decimal.Decimal` with explicit `ROUND_FLOOR` / `ROUND_CEILING`:
+- **Zero libm trust:** All transcendental values ($\pi$, $\cos$, $\exp$, $\ln$, powers) are computed in 80-digit `Decimal` with explicit outward enclosures (`DEC_SAFE_RAD = 2^-180`, `DEC_EPS = 1e-60`).
+- **Subnormal & overflow safety:** Every upward rounding step (`up_add`, `up_mul`, `ball_pow2_scale`, Chebyshev multiplication) adds `TINY_RAD = 2^-950` safely above float64 subnormals, and every scalar/norm extraction verifies `isfinite` via runtime `check()` (zero `assert` statements; fully immune to `python -O`).
+- **Startup self-tests:** Before running the SK certification, `run.py` executes 3 independent self-tests:
+  1. DD Ball & Chebyshev algebraic identities (`ball_mul`, `ball_add`, antiderivative/derivative/restriction) against 80-digit `Decimal`.
+  2. Analytic Replica-Symmetric ($\gamma \equiv 1$) Primal PDE marching verified against the exact Cole–Hopf closed form $\ln(2 e^{1/2}\Phi_{\text{std}}(1))$.
+  3. Analytic zero-drift ($\gamma \equiv 0$) Fokker–Planck PDE marching from $t = 0.36$ to $t = 0.64$ verified against the exact arcsine law $h(0.64) = \frac{2}{\pi}\arcsin(0.64)$.
 
 ---
 
-## 6. Backward $\partial_y \widehat{\Psi}$ Enclosure (Lemma 5)
+## 6. Reproducibility
 
-Let $v(u) = \partial_y \widehat{\Psi}(t_b, u) \in [-1, 1]$ (odd, nondecreasing, $|v'| \le M_{2,\mathrm{next}}$, $|v''| \le M_{3,\mathrm{next}}$), and let $\tilde{\Psi}$ be the midpoint approximation of $\widehat{\Psi}(t_b, \cdot)$ on the grid with $|\tilde{\Psi}(y_j) - \widehat{\Psi}(t_b, y_j)| \le \varepsilon_\Psi$ (certified via $\varepsilon_\Psi = \max_j \max(\operatorname{sub\_up}(\psi_{\mathrm{hi},j}, \tilde{\Psi}_j), \operatorname{sub\_up}(\tilde{\Psi}_j, \psi_{\mathrm{lo},j}))$), $\tilde{g}(y_j) = e^{m\tilde{\Psi}(y_j)}$. Denote the exact truncated interval $J_i = [y_{\max(-N, i-W)}, y_{\min(N, i+W)}]$, indicator mask $\Phi_{\mathrm{in}}(u) = \mathbf{1}_{J_i}(u)$ (realized by full hat weights $w_{\Delta t}(|j-i|)$ for $|j-i| < W$ and interior half-hat weights $w^-(W)$ at $|j-i| = W$, $w^-(N\pm i)$ at $j = \pm N$), and $d\mu_i(u) = \Phi_{\mathrm{in}}(u)\,g_\Delta(u - y_i)\,du$.
-
-**Lemma 5 (Backward Derivative Enclosure).** *For every grid node $y_i \ge 0$:*
-1. *Let $\alpha_i := \frac{\int_{-Y}^Y v g_*\,d\mu_i}{\int_{-Y}^Y g_*\,d\mu_i}$ and $\hat{r}_i := \frac{\int_{-Y}^Y \Pi_1(v \tilde{g})\,d\mu_i}{\int_{-Y}^Y \Pi_1(\tilde{g})\,d\mu_i}$. Then $\alpha_i \in [0, 1]$ and*
-   $$
-   |\alpha_i - \hat{r}_i| \;\le\; \frac{1}{8} h^2 M_{3,\mathrm{next}} + \frac{1}{4} h M_{2,\mathrm{next}}(e^{mh} - 1) + 2\rho_g + m\varepsilon_\Psi \;=:\; \eta_{\mathrm{int}}.
-   $$
-2. *If $[\alpha_{\mathrm{lo}}, \alpha_{\mathrm{hi}}] \subseteq [0, 1]$ encloses $\alpha_i$ and $d_{\mathrm{lo}}[N] \le v(Y)$, then*
-   $$
-   \max\!\Big(0,\; \alpha_{\mathrm{lo}} - \tau_{\mathrm{ub}}(y_i)\max(0, \alpha_{\mathrm{lo}} - d_{\mathrm{lo}}[N]) - 2\tau_{\mathrm{neg,ub}}(y_i)\Big) \;\le\; v(t_a, y_i) \;\le\; \min\!\Big(1,\; \alpha_{\mathrm{hi}} + \tau_{\mathrm{ub}}(y_i)(1 - \alpha_{\mathrm{hi}}) + 2\tau_{\mathrm{neg,ub}}(y_i)\Big).
-   $$
-
-*Proof.*
-- *(1)* For $u \in [0, Y]$ and $y_i \ge 0$, $|k - i| \le k + i$ implies $\Phi_{\mathrm{in}}(u) \ge \Phi_{\mathrm{in}}(-u)$ and $g_\Delta(u - y_i) \ge g_\Delta(u + y_i)$, so oddness of $v$ and evenness of $g_*$ give $\int_{-Y}^Y v g_*\,d\mu_i \ge 0$, hence $\alpha_i \in [0, 1]$. For the discretization error, split into:
-  - *Exact $g_*$ interpolation error:* On $[y_j, y_{j+1}]$ with $u = (1-\theta)y_j + \theta y_{j+1}$,
-    $$
-    \Pi_1(v g_*)(u) - v(u)\Pi_1(g_*)(u) \;=\; g_*(u)\big[\Pi_1 v(u) - v(u)\big] + (1-\theta)(v(y_j) - v(u))(g_*(y_j) - g_*(u)) + \theta(v(y_{j+1}) - v(u))(g_*(y_{j+1}) - g_*(u)).
-    $$
-    Here $|\Pi_1 v(u) - v(u)| \le \frac{1}{8}h^2 M_{3,\mathrm{next}}$, $|v(y_j) - v(u)| \le M_{2,\mathrm{next}}\theta h$, $|v(y_{j+1}) - v(u)| \le M_{2,\mathrm{next}}(1-\theta)h$, and by 1-Lipschitzness of $\widehat{\Psi}$, $|g_*(y_j) - g_*(u)| \le g_*(u)(e^{m\theta h} - 1)$ and $|g_*(y_{j+1}) - g_*(u)| \le g_*(u)(e^{m(1-\theta)h} - 1)$. By convexity of $f(\theta) = e^{m\theta h} - 1$ ($f(0) = 0$), $f(\theta) + f(1-\theta) \le e^{mh} - 1$, so the cross terms sum to at most $\theta(1-\theta) h M_{2,\mathrm{next}}(e^{mh} - 1) g_*(u) \le \frac{1}{4} h M_{2,\mathrm{next}}(e^{mh} - 1) g_*(u)$. Furthermore,
-    $$
-    \left|\frac{\int (v - \alpha_i)(\Pi_1 g_* - g_*)\,d\mu_i}{\int \Pi_1 g_*\,d\mu_i}\right| \;\le\; 2\rho_g \frac{\int g_*\,d\mu_i}{\int \Pi_1 g_*\,d\mu_i} \;\le\; 2\rho_g.
-    $$
-  - *Midpoint tilt error:* Writing $\tilde{g}(y_j) = e^{\delta_j} g_*(y_j)$ with $|\delta_j| \le m\varepsilon_\Psi$, the function $F(t) = \mathbb{E}_{p^{(t)}}[v]$ with $p_j^{(t)} \propto w_j e^{t\delta_j} g_*(y_j)$ satisfies $|F'(t)| = |\operatorname{Cov}_{p^{(t)}}(v, \delta)| \le \frac{\operatorname{osc}(v)}{2}\cdot \frac{2 m\varepsilon_\Psi}{2} = m\varepsilon_\Psi$ (and $\frac{1}{2}m\varepsilon_\Psi$ when applied to a function $f \in [0, 1]$ with $\operatorname{osc}(f) = 1$).
-- *(2)* Decompose $v(t_a, y_i) = (1 - w_+ - \tau_{\mathrm{neg}})\alpha_i + w_+ v_+ + \tau_{\mathrm{neg}} v_{\mathrm{rem}}$, where $w_+ = D_+/D \le \tau_{\mathrm{ub}}$, $\tau_{\mathrm{neg}} = (D_- + I_{\mathrm{miss}})/D \le \tau_{\mathrm{neg,ub}}$, $v_+ \in [d_{\mathrm{lo}}[N], 1]$ (by monotonicity of $v$ on $[Y, \infty)$), and $v_{\mathrm{rem}} \in [-1, 1]$. Thus
-  $$
-  v(t_a, y_i) \;\ge\; \alpha_i - w_+\max(0, \alpha_i - d_{\mathrm{lo}}[N]) - 2\tau_{\mathrm{neg}}, \qquad v(t_a, y_i) \;\le\; \alpha_i + w_+(1 - \alpha_i) + 2\tau_{\mathrm{neg}},
-  $$
-  and both right-hand sides are nondecreasing in $\alpha_i$, yielding *(2)*. $\square$
-
-On the final segment $[q_{k-1}, q_k]$ (where $M_{3,\mathrm{next}} = \frac{4}{3\sqrt{3}}\beta^2 \approx 308$ is largest), `run.py` computes the backward step on a $3\times$ finer grid ($h_{\mathrm{fine}} = h/3$, `fine_mult=3`) and restricts to the coarse grid nodes, cutting the $\frac{1}{8} h^2 M_3$ term by $9\times$.
-
----
-
-## 7. Exact Stochastic Transpose Forward Propagation & Telescoping (Lemma 6)
-
-For each transition step $t_r \to t_{r+1}$ with constant $m_r > 0$, define the $(N+1)\times(N+1)$ folded discrete transition matrix $A^{(r)}$ on nonnegative grid nodes $\{y_0, \dots, y_N\}$ by
-$$
-A^{(r)}_{i, j} \;=\; \frac{W^{(r)}_{i, j}\,e^{m_r \tilde{\Psi}(t_{r+1}, y_j)}}{\sum_{l=0}^N W^{(r)}_{i, l}\,e^{m_r \tilde{\Psi}(t_{r+1}, y_l)}},
-$$
-where $\tilde{w}_{\Delta t}(d) := w_{\Delta t}(d)$ for $0 \le d < W$, $\tilde{w}_{\Delta t}(W) := w^-(W) = w^{\mathrm{left}}_{\Delta t}(W)$, and $\tilde{w}_{\Delta t}(d) := 0$ for $d > W$, so $W^{(r)}_{i, 0} = \tilde{w}_{\Delta t}(i)$, $W^{(r)}_{i, j} = \tilde{w}_{\Delta t}(|i - j|) + \tilde{w}_{\Delta t}(i + j)$ for $1 \le j < N$, and $W^{(r)}_{i, N} = w^{\mathrm{left}}_{\Delta t}(N - i)\mathbf{1}_{N-i \le W} + w^{\mathrm{left}}_{\Delta t}(N + i)\mathbf{1}_{N+i \le W}$. By construction, $A^{(r)}$ is **strictly row-stochastic** ($\sum_j A^{(r)}_{i, j} = 1$, $A^{(r)}_{i, j} \ge 0$) and matches the exact integral $\int_{J_i} \Pi_1(f\tilde{g})\,g_\Delta(u - y_i)\,du$ with zero straddling cells. Propagating $p^{(0)} = e_0$ forward via the **exact matrix transpose**
-$$
-(p^{(r+1)})^T \;=\; (p^{(r)})^T A^{(r)}
-$$
-(computed in local log-shifted chunks in `cert_forward_p_step` and verified for mass conservation $1 \in [\sum p^{(r)}_{\mathrm{lo}}, \sum p^{(r)}_{\mathrm{hi}}]$ at every breakpoint) gives a probability vector $p^{(r)}$ at every breakpoint $q_r$.
-
-**Lemma 6 (Exact Algebraic Telescoping Identity).** *Fix any time $s \in (q_j, q_{j+1}]$ and any even $C^2$ test function $g:\mathbb{R} \to [0, 1]$ (specifically $g(y) = (\partial_y \widehat{\Psi}(s, y))^2$). Define the exact backward expectations $u^{(j+1)} = g$, $u^{(j)} = P_{q_j \to s} g$, and $u^{(r)} = P_{q_r \to q_{r+1}} u^{(r+1)}$ for $r = j - 1, \dots, 0$, so that $h(s) = u^{(0)}(0)$. If for each $r$ we have the pointwise one-step defect bound*
-$$
-\big|(P_{r} u^{(r+1)})(y_i) - (A^{(r)} u^{(r+1)})_i\big| \;\le\; \delta^{(r)}_i \qquad (0 \le i \le N),
-$$
-*then with $p_s^T := (p^{(j)})^T A^{(q_j \to s)}$,*
-$$
-\big|h(s) - p_s^T g\big| \;\le\; \sum_{r=0}^{j-1} (p^{(r)})^T \delta^{(r)} \;+\; (p^{(j)})^T \delta^{(q_j \to s)},
-$$
-*where for any step $r$ and function $f:\mathbb{R} \to [0, 1]$ with $|f'| \le L_f$, $|f''| \le C_f$,*
-$$
-\delta^{(r)}_i \;=\; \tau_{\mathrm{ub}}^{(r)}(y_i) + \frac{1}{8} h^2 C_f + \frac{1}{4} h(e^{m_r h} - 1) L_f + 2\rho_g^{(r)} + \frac{1}{2} m_r \varepsilon_\Psi^{(r+1)}.
-$$
-
-*Proof.* Telescoping $u^{(0)}(0) - p_s^T g = (p^{(0)})^T u^{(0)} - (p_s)^T u^{(j+1)}$ using $(p^{(r+1)})^T = (p^{(r)})^T A^{(r)}$ gives
-$$
-u^{(0)}(0) - p_s^T g \;=\; \sum_{r=0}^{j-1} (p^{(r)})^T \big(u^{(r)} - A^{(r)} u^{(r+1)}\big) \;+\; (p^{(j)})^T \big(u^{(j)} - A^{(q_j \to s)} g\big).
-$$
-Taking absolute values and using $p^{(r)} \ge 0$ gives the telescoping inequality. The one-step defect $\delta^{(r)}_i$ follows from the exact same proof as Lemma 5(1) applied to $f \in [0, 1]$ ($\operatorname{osc}(f) \le 1$, so the tilt covariance term has factor $\frac{1}{2}m_r \varepsilon_\Psi^{(r+1)}$ and the outer tail difference $|f_{\mathrm{out}} - \alpha| \le 1$ gives $+\tau_{\mathrm{ub}}^{(r)}(y_i)$). $\square$
-
-**Key design features:**
-- Every subgrid point $s \in (q_j, q_{j+1})$ uses a **direct single-step jump** $A^{(q_j \to s)}$ from the breakpoint distribution $p^{(j)}$ (never chaining tiny substeps), and for $j \ge 1$ bounds $L_{u^{(j)}}, C_{u^{(j)}}$ by the minimum of the universal smoothing bound and the shift-derivative bound (Lemma 3(4–5)), avoiding $1/\Delta t$ blowup as $s \to q_j^+$.
-- On the terminal interval $[q_k, 1]$, since $\Psi(s, y) = \widehat{\Psi}(q_k, y) + \frac{\beta}{2}(1 - s)$ differs from $\widehat{\Psi}(q_k, y)$ only by an additive constant (which cancels in $A^{(q_k \to s)}$) and $\partial_y \Psi(s, y) = \tanh(\beta y)$, we apply Lemma 6 directly from $p^{(k)}$ to $n_{\mathrm{tail}} = 4$ subgrid nodes in $(q_k, 1]$ with $m = \beta$ and $g_k(y) = \tanh^2(\beta y)$.
-
----
-
-## 8. Itô Log-Monotonicity Quadrature on Continuous $t \in [0, 1]$ (Lemma 7)
-
-To bound the integrals $\int_{s_r}^{s_{r+1}} (h(s) - s)\,ds$ and the continuous minimum $\min_{t \in [0, 1]} \Phi(t)$ with zero discretization error, we use the exact Itô calculus of $h(s) = \mathbb{E}[(\partial_y\Psi(s, Y_s))^2]$.
-
-**Lemma 7 (Itô Log-Monotonicity & Continuous Envelope Quadrature).**
-1. *The derivative $h'(s) = \mathbb{E}[(\partial_{yy}\Psi(s, Y_s))^2] \ge 0$ is continuous on all of $[0, 1]$ (including across the jump discontinuities $q_j$ of $\gamma_0$).*
-2. *On every open interval $(q_j, q_{j+1})$ where $\gamma_0 \equiv m_j$,*
-   $$
-   h''(s) \;=\; \mathbb{E}\!\left[(\partial_{yyy}\Psi(s, Y_s))^2\right] - 2 m_j \mathbb{E}\!\left[(\partial_{yy}\Psi(s, Y_s))^3\right] \;\ge\; -2 m_j M_2(s)\,h'(s).
-   $$
-   *Consequently, on any subinterval $[s_r, s_{r+1}] \subset [q_j, q_{j+1}]$ with $\kappa := 2 m_j (M_2(s_{r+1}) + m_j)$ (which upper-bounds $2 m_j M_2(s)$ on $[s_r, s_{r+1}]$ by Lemma 3(3)), the function $s \mapsto e^{\kappa s} h'(s)$ is nondecreasing.*
-3. *Writing $\Delta s = s_{r+1} - s_r$, this yields the exact endpoint slope bounds*
-   $$
-   h'(s_{r+1}) \;\ge\; \frac{\kappa}{e^{\kappa\Delta s} - 1}\big(h(s_{r+1}) - h(s_r)\big), \qquad h'(s_r) \;\le\; \frac{\kappa e^{\kappa\Delta s}}{e^{\kappa\Delta s} - 1}\big(h(s_{r+1}) - h(s_r)\big),
-   $$
-   *and hence uniform derivative bounds $L_r \le h'(s) \le H_r$ across $[s_r, s_{r+1}]$ using adjacent subintervals (including across breakpoints $q_j$ by continuity of $h'$):*
-   $$
-   L_r \;=\; e^{-\kappa_r \Delta s_r}\,h'_{\mathrm{lo}}(s_r), \qquad H_r \;=\; e^{\kappa_r \Delta s_r}\,h'_{\mathrm{hi}}(s_{r+1}).
-   $$
-4. *On $[s_r, s_{r+1}]$, $h(s_r + u)$ lies inside the parallelogram $\max(h_a + L_r u,\, h_b - H_r(\Delta s - u)) \le h(s_r + u) \le \min(h_a + H_r u,\, h_b - L_r(\Delta s - u))$, giving exact two-sided integral bounds (`_envelope_integral_bounds`). Moreover, since $\Phi(t) = \Phi(s_r) - \beta \int_{s_r}^t (h(s) - s)\,ds$ for all $t \in [s_r, s_{r+1}]$ (the $\gamma_0(s)$ terms cancel identically),*
-   $$
-   \min_{t \in [s_r, s_{r+1}]} \Phi(t) \;\ge\; \Phi(s_r) - \beta \max_{t \in [s_r, s_{r+1}]} \int_{s_r}^t (h(s) - s)\,ds,
-   $$
-   *where the inner maximum is upper-bounded by integrating both linear upper envelopes of $h(s) - s$ to closed-form quadratics (`_max_int_h_minus_s_over_subinterval`).*
-
-*Proof.* Differentiating the Parisi PDE in $y$ gives $\mathcal{A}_s v = 0$ for $v = \partial_y\Psi$, where $\mathcal{A}_s = \partial_s + \gamma_0 v\,\partial_y + \frac{1}{2}\partial_{yy}$ is the generator of $Y_s$. Hence $v(s, Y_s)$ is a martingale with $dv(s, Y_s) = \partial_{yy}\Psi(s, Y_s)\,dB_s$, so Itô's isometry yields $h'(s) = \mathbb{E}[(\partial_{yy}\Psi(s, Y_s))^2] \ge 0$, which is continuous in $s \in [0, 1]$ since $\partial_{yy}\Psi(s, y)$ is jointly continuous and bounded by $\beta$ on $[0, 1] \times \mathbb{R}$. Differentiating once more on $(q_j, q_{j+1})$ gives $\mathcal{A}_s w = -m_j w^2$ for $w = \partial_{yy}\Psi$, so Itô's formula gives $\mathcal{A}_s(w^2) = 2w\mathcal{A}_s w + (\partial_y w)^2 = (\partial_{yyy}\Psi)^2 - 2m_j w^3 \ge -2m_j M_2(s) w^2$. Taking expectation proves *(2)*. Integrating $e^{\kappa(s - s_r)} h'(s) \le e^{\kappa\Delta s} h'(s_{r+1})$ and $e^{\kappa(s - s_r)} h'(s) \ge h'(s_r)$ over $[s_r, s_{r+1}]$ proves *(3)*. The parallelogram integral bounds and quadratic maximum bounds in *(4)* follow by elementary integration of piecewise-linear envelopes. $\square$
-
----
-
-## 9. Libm-Free Outward-Rounded Arithmetic & Runtime Verification
-
-Every numerical computation in `run.py` is 100% deterministic and **independent of platform `libm`**:
-
-1. **Exact 60-digit `Decimal` constants:** $\pi$ (Machin's formula), $\ln 2$ (atanh series at $1/3$), $\sqrt{2\pi}$, $\sqrt{3/5}$, and $4/(3\sqrt{3})$ are computed to 60 digits with explicit series-tail bounds and converted outward to binary64 via `math.nextafter`. All rational inputs ($q_j, m_j, h, \Delta q_j, \beta$) are stored as exact `fractions.Fraction` objects and converted outward to binary64 intervals.
-2. **Libm-free `iv_exp_point`:** Uses a Cody–Waite split $\ln 2 = c_1 + c_2$ with 32-bit exact dyadic $c_1$ (so $k c_1$ is exact in binary64 for all $|k| \le 2000$), shifting $k = \lfloor (x - 10^{-12})/\ln 2 \rfloor$ so $r = x - k\ln 2 \in [0, 0.70]$ (asserted at runtime). Evaluates the degree-15 Taylor polynomial via Horner's method on strictly positive normal floats; by Higham's Theorem 3.1, the 30-operation forward relative error is $\le \gamma_{30} < 3.4 \times 10^{-15} < 10^{-14}$, and the degree-15 Taylor tail is $\le \frac{0.70^{16}}{16!(1 - 0.70/17)} < 1.7 \times 10^{-16} < 10^{-15}$. Exact `np.ldexp` scales by $2^k$ (with explicit `nextafter` outward rounding for subnormals $k < -1020$).
-3. **Libm-free `iv_log_point`:** Exact `np.frexp` reduction to $m \in [1/\sqrt{2}, \sqrt{2}]$, followed by outward-rounded odd $\operatorname{atanh}$ series $2t\sum_{j=0}^8 t^{2j}/(2j+1)$ on $|t| \le 0.172$ (tail $< 3.2 \times 10^{-16} < 5 \times 10^{-16}$).
-4. **Algebraically verified `iv_sqrt_scalar`:** Adjusts endpoints via `nextafter` until $\mathrm{fl}_{\uparrow}(s_{\mathrm{lo}}^2) \le x_{\mathrm{lo}}$ and $\mathrm{fl}_{\downarrow}(s_{\mathrm{hi}}^2) \ge x_{\mathrm{hi}}$.
-5. **Libm-free `iv_Phi_normal`:** Mills' ratio bounds $\frac{z\varphi(z)}{z^2+1} \le \Phi(-z) \le \frac{\varphi(z)}{z}$ for $|z| > 8$; 14-panel composite 3-point Gauss–Legendre on $[0, |z|]$ for $|z| \le 8$, with total Peano error $\le 14 \cdot \frac{(8/14)^7}{2{,}016{,}000} \cdot \frac{15}{\sqrt{2\pi}} < 8.3 \times 10^{-7} < 10^{-6}$.
-6. **Nonnegative dot/convolution (`iv_dot_nonneg`, `iv_convolve_nonneg`):** Applies Higham Lemma 3.1 with a $4\times$ conservative relative factor $\gamma = \mathrm{fl}_{\uparrow}(\frac{(2M+8)\cdot 2^{-52}}{1 - (2M+8)\cdot 2^{-52}})$ plus subnormal underflow pad $(2M+8)\cdot 2^{-1074}$.
-7. **Exact rational combination:** The final bounds on $F(10)/10$, $F(20)/20$, and $F(50)/50$ are combined in exact `Fraction` arithmetic and rounded strictly outward to 6 decimal places (`_format_outward_decimal`, verified by exact `Fraction` assertion).
-8. **Startup self-tests (`run_startup_self_tests`):** Every execution first verifies `iv_exp_point` and `iv_log_point` against 55-digit `Decimal`, verifies `cert_backward_psi_step` and `cert_backward_dpsi_step` against the exact closed-form replica-symmetric solution $m = \beta$, and verifies `cert_forward_p_step` against an explicit dense-matrix reference at $N = 60$.
-
----
-
-## 10. Reproducibility
-
-Run under Python 3.12 with isolated mode and single-threaded BLAS:
+Run in isolated mode on a single thread (Python 3.12 stdlib + `numpy` only):
 ```bash
-OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1 \
-  python3 -I run.py
+python3 -I run.py
 ```
-The final line of stdout is:
+Stdout outputs the exact outward-rounded JSON interval matching [`claim.json`](./claim.json):
 ```json
-{"interval": ["0.762422", "0.763174"]}
+{"interval": ["0.763166726566547152", "0.763166726566547375"]}
 ```
-
-## References
-
-- F. Guerra, *Broken replica symmetry bounds in the mean field spin glass model*, Comm. Math. Phys. **233** (2003), 1–12.
-- M. Talagrand, *The Parisi formula*, Ann. of Math. **163** (2006), 221–263.
-- A. Auffinger and W.-K. Chen, *The Parisi formula has a unique minimizer*, Comm. Math. Phys. **335** (2015), 1429–1444 (`arXiv:1402.5132`).
-- N. J. Higham, *Accuracy and Stability of Numerical Algorithms*, 2nd ed., SIAM (2002).
